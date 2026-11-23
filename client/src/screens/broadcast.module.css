@@ -1,0 +1,125 @@
+.screen {
+  z-index: 70;
+}
+
+.score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team i,
+.teamAway i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 0 2px #0e160c;
+}
+
+.teamAway {
+  composes: team;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.goals {
+  font-family: var(--font-pixel-big);
+  font-size: 36px;
+  line-height: 1;
+  color: #f4eeed;
+  font-variant-numeric: tabular-nums;
+}
+
+.goals em {
+  font-style: normal;
+  margin: 0 6px;
+  color: #7f6b69;
+}
+
+.clock {
+  margin-top: 6px;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  color: #f9e79b;
+}
+
+.pk {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.pk span {
+  display: flex;
+  gap: 4px;
+}
+
+.pk span:last-child {
+  flex-direction: row-reverse;
+}
+
+.pkIn,
+.pkOut {
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 0 2px #0e160c;
+}
+
+.pkIn {
+  background: #f9e79b;
+}
+
+.pkOut {
+  background: #3a1c20;
+}
+
+.banner {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  margin-top: 10px;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: show 0.4s ease both;
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+.lost {
+  font-family: var(--font-pixel-big);
+  font-size: 40px;
+  line-height: 1;
+  color: #b9c6e8;
+  text-shadow: 0 4px 0 #000;
+}
+
+.final {
+  font-family: var(--font-pixel-big);
+  font-size: 18px;
+  color: #f4eeed;
+  text-shadow: 0 2px 0 #000;
+}

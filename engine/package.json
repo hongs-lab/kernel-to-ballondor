@@ -1,0 +1,16 @@
+{
+  "name": "@uou-ballon/engine",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "node --no-warnings selfcheck.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2"
+  }
+}

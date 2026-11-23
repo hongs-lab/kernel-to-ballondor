@@ -1,0 +1,206 @@
+/* 색과 글꼴. 여기 토큰만 바꾸면 화면 전체에 반영된다 (맨 위가 다크, data-theme='light' 와 prefers-color-scheme 블록이 라이트) */
+:root {
+  --font-ui:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --font-pixel: 'Galmuri11', 'Galmuri9', var(--font-ui);
+  --font-pixel-big: 'Galmuri14', 'Galmuri11', var(--font-ui);
+
+  --bg: #0b0909;
+  --surface: #171213;
+  --raised: #221a1b;
+  --sunken: #120e0f;
+  --line: #2f2324;
+  --ink: #f4eeed;
+  --muted: #b29d9b;
+  --faint: #7f6b69;
+  --leaf: #e5414b;
+  --leaf-strong: #ff6b73;
+  --leaf-soft: rgba(229, 65, 75, 0.14);
+  --on-leaf: #ffffff;
+  --lemon: #f9e79b;
+  --lemon-soft: rgba(249, 231, 155, 0.12);
+  --clay: #7fb0ff;
+  --clay-soft: rgba(127, 176, 255, 0.12);
+  --sand: #edbe7f;
+  --pine: #3a1c20;
+  --overlay: rgba(8, 5, 5, 0.7);
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --photo: #2a2021;
+  --landing-glow: rgba(150, 18, 32, 0.34);
+
+  --r-panel: 22px;
+  --r-row: 14px;
+  --r-pill: 999px;
+  --col: 480px;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #f7f1f0;
+  --surface: #ffffff;
+  --raised: #f9efee;
+  --sunken: #f1e5e3;
+  --line: #ebd9d7;
+  --ink: #1f1515;
+  --muted: #6f5654;
+  --faint: #9c8381;
+  --leaf: #c8202e;
+  --leaf-strong: #a51723;
+  --leaf-soft: rgba(200, 32, 46, 0.1);
+  --on-leaf: #ffffff;
+  --lemon: #9a7200;
+  --lemon-soft: rgba(196, 150, 20, 0.12);
+  --clay: #2f6fd6;
+  --clay-soft: rgba(47, 111, 214, 0.08);
+  --sand: #a8742e;
+  --overlay: rgba(31, 21, 21, 0.45);
+  --shadow: 0 18px 48px rgba(31, 21, 21, 0.18);
+  --landing-glow: rgba(200, 32, 46, 0.1);
+  --photo: #f3ebea;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --bg: #f7f1f0;
+    --surface: #ffffff;
+    --raised: #f9efee;
+    --sunken: #f1e5e3;
+    --line: #ebd9d7;
+    --ink: #1f1515;
+    --muted: #6f5654;
+    --faint: #9c8381;
+    --leaf: #c8202e;
+    --leaf-strong: #a51723;
+    --leaf-soft: rgba(200, 32, 46, 0.1);
+    --on-leaf: #ffffff;
+    --lemon: #9a7200;
+    --lemon-soft: rgba(196, 150, 20, 0.12);
+    --clay: #2f6fd6;
+    --clay-soft: rgba(47, 111, 214, 0.08);
+    --sand: #a8742e;
+    --overlay: rgba(31, 21, 21, 0.45);
+    --shadow: 0 18px 48px rgba(31, 21, 21, 0.18);
+    --landing-glow: rgba(200, 32, 46, 0.1);
+    --photo: #f3ebea;
+    color-scheme: light;
+  }
+}
+
+:root {
+  --top-glow: transparent;
+}
+
+:root[data-screen='landing'] {
+  --top-glow: var(--landing-glow);
+}
+
+:root[data-screen='landing'] body {
+  background: transparent;
+}
+
+:root[data-screen='landing'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 120vw 55vh at 50% 0%,
+    var(--top-glow),
+    transparent 70%
+  );
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  word-break: keep-all;
+}
+
+body {
+  min-height: 100dvh;
+}
+#root {
+  max-width: var(--col);
+  margin: 0 auto;
+  min-height: 100dvh;
+  position: relative;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

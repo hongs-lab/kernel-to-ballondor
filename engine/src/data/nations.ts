@@ -1,0 +1,338 @@
+import type { Confed } from '../types.ts';
+
+export interface NationDef {
+  id: string;
+  name: string;
+  flag: string;
+  conf: Confed;
+  strength: number;
+  wcQual: number;
+  service: boolean;
+}
+
+// 대표팀 나라. 나라를 더하면 client/src/pixel/flags.ts 에 국기도 그린다. 바꾸면 ENGINE_VERSION 을 올린다.
+export const NATIONS: NationDef[] = [
+  {
+    id: 'KOR',
+    name: '대한민국',
+    flag: '🇰🇷',
+    conf: 'AFC',
+    strength: 72,
+    wcQual: 0.95,
+    service: true,
+  },
+  {
+    id: 'JPN',
+    name: '일본',
+    flag: '🇯🇵',
+    conf: 'AFC',
+    strength: 76,
+    wcQual: 0.97,
+    service: false,
+  },
+  {
+    id: 'UZB',
+    name: '우즈베키스탄',
+    flag: '🇺🇿',
+    conf: 'AFC',
+    strength: 67,
+    wcQual: 0.7,
+    service: false,
+  },
+  {
+    id: 'VNM',
+    name: '베트남',
+    flag: '🇻🇳',
+    conf: 'AFC',
+    strength: 60,
+    wcQual: 0.2,
+    service: false,
+  },
+  {
+    id: 'CHN',
+    name: '중국',
+    flag: '🇨🇳',
+    conf: 'AFC',
+    strength: 62,
+    wcQual: 0.3,
+    service: false,
+  },
+  {
+    id: 'IRN',
+    name: '이란',
+    flag: '🇮🇷',
+    conf: 'AFC',
+    strength: 74,
+    wcQual: 0.9,
+    service: false,
+  },
+  {
+    id: 'AUS',
+    name: '호주',
+    flag: '🇦🇺',
+    conf: 'AFC',
+    strength: 73,
+    wcQual: 0.85,
+    service: false,
+  },
+  {
+    id: 'KSA',
+    name: '사우디아라비아',
+    flag: '🇸🇦',
+    conf: 'AFC',
+    strength: 68,
+    wcQual: 0.7,
+    service: false,
+  },
+  {
+    id: 'QAT',
+    name: '카타르',
+    flag: '🇶🇦',
+    conf: 'AFC',
+    strength: 66,
+    wcQual: 0.5,
+    service: false,
+  },
+  {
+    id: 'JOR',
+    name: '요르단',
+    flag: '🇯🇴',
+    conf: 'AFC',
+    strength: 65,
+    wcQual: 0.4,
+    service: false,
+  },
+  {
+    id: 'IRQ',
+    name: '이라크',
+    flag: '🇮🇶',
+    conf: 'AFC',
+    strength: 65,
+    wcQual: 0.4,
+    service: false,
+  },
+  {
+    id: 'UAE',
+    name: '아랍에미리트',
+    flag: '🇦🇪',
+    conf: 'AFC',
+    strength: 63,
+    wcQual: 0.3,
+    service: false,
+  },
+  {
+    id: 'THA',
+    name: '태국',
+    flag: '🇹🇭',
+    conf: 'AFC',
+    strength: 57,
+    wcQual: 0.1,
+    service: false,
+  },
+  {
+    id: 'USA',
+    name: '미국',
+    flag: '🇺🇸',
+    conf: 'CONCACAF',
+    strength: 76,
+    wcQual: 0.96,
+    service: false,
+  },
+  {
+    id: 'BRA',
+    name: '브라질',
+    flag: '🇧🇷',
+    conf: 'CONMEBOL',
+    strength: 86,
+    wcQual: 0.98,
+    service: false,
+  },
+  {
+    id: 'ARG',
+    name: '아르헨티나',
+    flag: '🇦🇷',
+    conf: 'CONMEBOL',
+    strength: 88,
+    wcQual: 0.99,
+    service: false,
+  },
+  {
+    id: 'ESP',
+    name: '스페인',
+    flag: '🇪🇸',
+    conf: 'UEFA',
+    strength: 89,
+    wcQual: 0.99,
+    service: false,
+  },
+  {
+    id: 'FRA',
+    name: '프랑스',
+    flag: '🇫🇷',
+    conf: 'UEFA',
+    strength: 88,
+    wcQual: 0.99,
+    service: false,
+  },
+  {
+    id: 'ENG',
+    name: '잉글랜드',
+    flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+    conf: 'UEFA',
+    strength: 87,
+    wcQual: 0.99,
+    service: false,
+  },
+  {
+    id: 'GER',
+    name: '독일',
+    flag: '🇩🇪',
+    conf: 'UEFA',
+    strength: 85,
+    wcQual: 0.98,
+    service: false,
+  },
+  {
+    id: 'POR',
+    name: '포르투갈',
+    flag: '🇵🇹',
+    conf: 'UEFA',
+    strength: 86,
+    wcQual: 0.98,
+    service: false,
+  },
+  {
+    id: 'NED',
+    name: '네덜란드',
+    flag: '🇳🇱',
+    conf: 'UEFA',
+    strength: 84,
+    wcQual: 0.96,
+    service: false,
+  },
+];
+
+export const NATION_BY_ID: Record<string, NationDef> = Object.fromEntries(
+  NATIONS.map((n) => [n.id, n]),
+);
+
+export const COUNTRY_NAME: Record<string, string> = {
+  KOR: '대한민국',
+  JPN: '일본',
+  CHN: '중국',
+  KSA: '사우디아라비아',
+  USA: '미국',
+  AUT: '오스트리아',
+  SCO: '스코틀랜드',
+  BEL: '벨기에',
+  NED: '네덜란드',
+  POR: '포르투갈',
+  ENG: '잉글랜드',
+  ESP: '스페인',
+  GER: '독일',
+  ITA: '이탈리아',
+  FRA: '프랑스',
+};
+
+export interface TournamentDef {
+  id: string;
+  name: string;
+  conf: Confed | 'ALL';
+  level: 'senior' | 'u23' | 'u20';
+  year: (y: number) => boolean;
+  base: number;
+  rounds: number;
+  exempt: 'gold' | 'medal' | null;
+  major: boolean;
+}
+
+export const TOURNAMENTS: TournamentDef[] = [
+  {
+    id: 'wc',
+    name: 'FIFA 월드컵',
+    conf: 'ALL',
+    level: 'senior',
+    year: (y) => y >= 2026 && (y - 2026) % 4 === 0,
+    base: 77,
+    rounds: 5,
+    exempt: null,
+    major: true,
+  },
+  {
+    id: 'asiancup',
+    name: 'AFC 아시안컵',
+    conf: 'AFC',
+    level: 'senior',
+    year: (y) => y >= 2027 && (y - 2027) % 4 === 0,
+    base: 66,
+    rounds: 4,
+    exempt: null,
+    major: false,
+  },
+  {
+    id: 'euro',
+    name: 'UEFA 유로',
+    conf: 'UEFA',
+    level: 'senior',
+    year: (y) => y >= 2028 && (y - 2028) % 4 === 0,
+    base: 80,
+    rounds: 4,
+    exempt: null,
+    major: true,
+  },
+  {
+    id: 'copa',
+    name: '코파 아메리카',
+    conf: 'CONMEBOL',
+    level: 'senior',
+    year: (y) => y >= 2028 && (y - 2028) % 4 === 0,
+    base: 79,
+    rounds: 3,
+    exempt: null,
+    major: true,
+  },
+  {
+    id: 'goldcup',
+    name: 'CONCACAF 골드컵',
+    conf: 'CONCACAF',
+    level: 'senior',
+    year: (y) => y >= 2027 && (y - 2027) % 2 === 0,
+    base: 64,
+    rounds: 3,
+    exempt: null,
+    major: false,
+  },
+  {
+    id: 'asiangames',
+    name: '아시안게임 남자축구',
+    conf: 'AFC',
+    level: 'u23',
+    year: (y) => y >= 2026 && (y - 2026) % 4 === 0,
+    base: 58,
+    rounds: 4,
+    exempt: 'gold',
+    major: false,
+  },
+  {
+    id: 'olympics',
+    name: '올림픽 남자축구',
+    conf: 'ALL',
+    level: 'u23',
+    year: (y) => y >= 2028 && (y - 2028) % 4 === 0,
+    base: 69,
+    rounds: 3,
+    exempt: 'medal',
+    major: false,
+  },
+  {
+    id: 'u20wc',
+    name: 'FIFA U-20 월드컵',
+    conf: 'ALL',
+    level: 'u20',
+    year: (y) => y >= 2027 && (y - 2027) % 2 === 0,
+    base: 61,
+    rounds: 4,
+    exempt: null,
+    major: false,
+  },
+];

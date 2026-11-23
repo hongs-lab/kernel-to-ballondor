@@ -1,0 +1,22 @@
+{
+  "name": "uou-ballon",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter client dev",
+    "build": "pnpm --filter client build",
+    "check": "pnpm --filter engine typecheck && pnpm --filter engine check && pnpm --filter client check",
+    "balance": "node --no-warnings engine/balance.mjs",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.9.6"
+  },
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=22.18"
+  }
+}
