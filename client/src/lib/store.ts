@@ -128,6 +128,7 @@ export function startCareer(input: CreationInput): void {
     team: career.circle,
     player: input.player,
     position: career.position,
+    school: input.school,
   });
   persist();
   emit();
@@ -137,6 +138,7 @@ export interface LastSetup {
   team?: string;
   player?: string;
   position?: Position;
+  school?: string;
 }
 
 export function lastSetup(): LastSetup | null {

@@ -10,6 +10,8 @@ export const AMATEUR_KINDS: ReadonlySet<string> = new Set([
   'uni-league',
   'circle-cup',
   'circle-league',
+  'youth-cup',
+  'youth-league',
 ]);
 
 const SENIOR = new Set([
@@ -25,6 +27,9 @@ export function summarize(s: CareerState, engine: number): CareerSummary {
   const pro = s.history.filter((h) => h.stage === 'pro');
   const uni = s.history.filter((h) => h.stage === 'uni');
   const circle = s.history.filter((h) => h.stage === 'club');
+  const youth = s.history.filter(
+    (h) => h.stage === 'middle' || h.stage === 'high',
+  );
   let apps = 0;
   let goals = 0;
   let assists = 0;
@@ -105,6 +110,9 @@ export function summarize(s: CareerState, engine: number): CareerSummary {
     circleGoals: circle.reduce((n, h) => n + h.goals, 0),
     uniApps: uni.reduce((n, h) => n + h.apps, 0),
     uniGoals: uni.reduce((n, h) => n + h.goals, 0),
+    youthApps: youth.reduce((n, h) => n + h.apps, 0),
+    youthGoals: youth.reduce((n, h) => n + h.goals, 0),
+    school: youth.findLast((h) => h.stage === 'high')?.team ?? '',
     earnings: s.earnings,
     runnerUps: s.history.reduce(
       (n, h) =>

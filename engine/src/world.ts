@@ -8,7 +8,7 @@ import {
 } from './data/leagues.ts';
 import { UNI_BY_ID } from './data/university.ts';
 import type { Rng } from './rng.ts';
-import type { TableRow, Tilt, World } from './types.ts';
+import type { ContinentalId, TableRow, Tilt, World } from './types.ts';
 import { clamp } from './util.ts';
 
 export function newWorld(): World {
@@ -146,13 +146,7 @@ export function quickTable(
 }
 
 export function markTable(league: LeagueDef, rows: TableRow[]): TableRow[] {
-  const cont =
-    (league.slots.ucl ?? 0) +
-    (league.slots.acle ?? 0) +
-    (league.slots.ccc ?? 0) +
-    (league.slots.uel ?? 0) +
-    (league.slots.uecl ?? 0) +
-    (league.slots.acl2 ?? 0);
+  const cont = Object.values(league.slots).reduce((n, v) => n + (v ?? 0), 0);
   return rows.map((row, i) => {
     let mark: TableRow['mark'] = '';
     if (i === 0) mark = 'champion';
@@ -166,7 +160,7 @@ export function markTable(league: LeagueDef, rows: TableRow[]): TableRow[] {
 export function continentalFor(
   world: World,
   clubId: string,
-): { comp: 'ucl' | 'uel' | 'uecl' | 'acle' | 'acl2' | 'ccc' } | null {
+): { comp: ContinentalId } | null {
   const league = leagueOfClub(world, clubId);
   if (!league || league.tier !== 1) return null;
   let pos: number;
@@ -179,13 +173,15 @@ export function continentalFor(
       .sort((a, b) => b.s - a.s || (a.id < b.id ? -1 : 1));
     pos = ranked.findIndex((c) => c.id === clubId);
   }
-  const order: Array<'ucl' | 'uel' | 'uecl' | 'acle' | 'acl2' | 'ccc'> = [
+  const order: ContinentalId[] = [
     'ucl',
     'acle',
     'ccc',
+    'lib',
     'uel',
     'uecl',
     'acl2',
+    'sud',
   ];
   let start = 0;
   for (const comp of order) {

@@ -81,6 +81,7 @@ function Journey() {
 }
 
 function staleReason(v: number): string {
+  if (v >= 15) return '이제 중학교 1학년부터 시작해요.';
   if (v >= 9) return '명단 선수의 시작 능력치가 바뀌었어요.';
   if (v >= 8) return '포지션마다 쌓는 기록과 평가 기준이 달라졌어요.';
   if (v >= 7) return '명단 선수마다 시작 실력이 달라졌어요.';
@@ -131,9 +132,9 @@ export function Landing() {
             <span>발롱까지</span>
           </h1>
           <p className={l.lede}>
-            ICT융합학부 축구 동아리 커널의 1학년으로 시작해 축구부, 프로,
-            국가대표를 지나 발롱도르까지. 한 시즌의 활약과 선택이 쌓여 커리어가
-            돼요.
+            중학교 축구부에서 시작해 고등학교를 거쳐 ICT융합학부 축구 동아리
+            커널로. 축구부, 프로, 국가대표를 지나 발롱도르까지. 한 시즌의 활약과
+            선택이 쌓여 커리어가 돼요.
           </p>
         </section>
 

@@ -32,9 +32,10 @@ export type Role = 'key' | 'starter' | 'rotation' | 'backup';
 export type Curve = 'early' | 'normal' | 'late';
 export type Calendar = 'spring' | 'autumn';
 export type Confed = 'AFC' | 'UEFA' | 'CONMEBOL' | 'CONCACAF';
-export type Stage = 'club' | 'uni' | 'pro' | 'military';
+export type Stage = 'middle' | 'high' | 'club' | 'uni' | 'pro' | 'military';
 export type Phase = 'preseason' | 'summary' | 'offseason' | 'retired';
-export type ContinentalId = 'ucl' | 'uel' | 'uecl' | 'acle' | 'acl2' | 'ccc';
+export type ContinentalId =
+  'ucl' | 'uel' | 'uecl' | 'acle' | 'acl2' | 'ccc' | 'lib' | 'sud';
 export type CompKind =
   | 'league'
   | 'cup'
@@ -44,7 +45,9 @@ export type CompKind =
   | 'uni-league'
   | 'uni-cup'
   | 'circle-league'
-  | 'circle-cup';
+  | 'circle-cup'
+  | 'youth-league'
+  | 'youth-cup';
 
 export interface Avatar {
   skin: number;
@@ -55,7 +58,9 @@ export interface Avatar {
 export interface CreationInput {
   seed: number;
   player: string;
+  school: string;
   position?: Position;
+  focus?: AttrKey[];
 }
 
 export interface Candidate {
@@ -97,10 +102,21 @@ export interface Offer {
 
 export interface PathOption {
   id: string;
-  kind: 'stay' | 'offer' | 'tryout' | 'scout' | 'sangmu' | 'active' | 'retire';
+  kind:
+    | 'stay'
+    | 'offer'
+    | 'tryout'
+    | 'scout'
+    | 'sangmu'
+    | 'active'
+    | 'retire'
+    | 'school'
+    | 'enroll';
   title: string;
   subtitle: string;
   offer?: Offer;
+  school?: string;
+  test?: boolean;
   warn?: boolean;
 }
 
@@ -338,6 +354,9 @@ export interface CareerSummary extends Actions {
   circleGoals: number;
   uniApps: number;
   uniGoals: number;
+  youthApps: number;
+  youthGoals: number;
+  school: string;
   earnings: number;
   runnerUps: number;
   topFee: number;
@@ -410,6 +429,7 @@ export interface CareerState {
 
   stage: Stage;
   uniYear: number;
+  school: string;
   track: string | null;
   study: StudyPlan;
   graduated: boolean;

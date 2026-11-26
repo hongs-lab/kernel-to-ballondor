@@ -4,8 +4,11 @@ import {
   LEAGUES,
   MAJOR_BY_ID,
   ROLE_LABEL,
+  SCHOOL_BY_ID,
+  SCHOOL_KIND_LABEL,
   SHOP_BY_ID,
   TRACKS,
+  UNI_ROLE_LABEL,
   UOU_ID,
   VARSITY_NAME,
   bestTrack,
@@ -15,6 +18,9 @@ import {
   keysFor,
   leagueOfClub,
   ovr,
+  posTrain,
+  roleFromGap,
+  schoolTestChance,
   tryoutChance,
   type AttrKey,
   type CareerState,
@@ -27,7 +33,7 @@ import { IconCheck } from '../components/Icons';
 import { PixelIcon } from '../components/PixelIcon';
 import { Sheet } from '../components/Sheet';
 import { SHOP_ICON, TRACK_ICON } from '../pixel/icons';
-import { trackGrowsText } from '../lib/teams';
+import { subjectJosa, trackGrowsText } from '../lib/teams';
 import { act, currentCareer } from '../lib/store';
 import { useGame } from './GameShell';
 import ui from '../components/ui.module.css';
@@ -316,6 +322,78 @@ export function ShopSheet({
   );
 }
 
+function SchoolInfo({
+  career,
+  option,
+}: {
+  career: CareerState;
+  option: PathOption;
+}) {
+  const x = SCHOOL_BY_ID[option.school ?? ''];
+  if (!x) return null;
+  const grows = (Object.keys(posTrain(x.train, career.position)) as AttrKey[])
+    .map((k) => ATTR_LABEL[k])
+    .join('·');
+  return (
+    <>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <ClubBadge clubId={x.id} name={x.name} size={44} />
+        <div>
+          <p style={{ fontWeight: 800 }}>{x.name}</p>
+          <p className={ui.rowSub}>
+            {SCHOOL_KIND_LABEL[x.kind]} · {x.region}
+          </p>
+        </div>
+      </div>
+      <p className={ui.body}>{x.desc}</p>
+      <dl className={ui.kv} style={{ marginTop: 14 }}>
+        <dt>경기 색깔</dt>
+        <dd>
+          {x.style.name} · {x.style.desc}
+        </dd>
+        {grows && (
+          <>
+            <dt>훈련</dt>
+            <dd>
+              {grows}
+              {subjectJosa(grows)} 더 잘 자라요
+            </dd>
+          </>
+        )}
+        <dt>팀 전력</dt>
+        <dd>{x.s}</dd>
+        <dt>1학년 예상 역할</dt>
+        <dd>{UNI_ROLE_LABEL[roleFromGap(ovr(career) - x.s)]}</dd>
+        {option.test && (
+          <>
+            <dt>합격 확률</dt>
+            <dd>{Math.round(schoolTestChance(career, x.id) * 100)}%</dd>
+          </>
+        )}
+      </dl>
+      {option.test ? (
+        <p className={ui.notice} style={{ marginTop: 12 }}>
+          감독은 OVR, 지난 시즌 평점, 명성, 중학교 때 든 트로피를 봐요. 떨어지면
+          사기가 조금 떨어지고 다른 학교를 고를 수 있어요.
+        </p>
+      ) : (
+        x.kind === 'normal' && (
+          <p className={ui.noticeWarn} style={{ marginTop: 12 }}>
+            축구부가 없어 훈련 환경이 떨어져요. 대신 경기는 많이 뛰어요.
+          </p>
+        )
+      )}
+    </>
+  );
+}
+
 function levelText(career: CareerState, clubId: string): string {
   const now = career.contract
     ? clubStrength(career.world, career.contract.clubId)
@@ -373,13 +451,17 @@ export function OptionSheet({
         ? '상무에 지원할게요'
         : option.kind === 'active'
           ? '현역으로 입대할게요'
-          : option.kind === 'tryout'
+          : option.kind === 'tryout' || option.test
             ? '입단 테스트를 볼게요'
-            : option.kind === 'scout'
-              ? '축구부에 들어갈게요'
-              : option.kind === 'stay'
-                ? '이 길로 갈게요'
-                : '이 제안을 받아들일게요';
+            : option.kind === 'school'
+              ? '이 학교로 진학할게요'
+              : option.kind === 'enroll'
+                ? '울산대에 입학할게요'
+                : option.kind === 'scout'
+                  ? '축구부에 들어갈게요'
+                  : option.kind === 'stay'
+                    ? '이 길로 갈게요'
+                    : '이 제안을 받아들일게요';
   return (
     <Sheet kicker="고를 수 있는 길" title={option.title} onClose={onClose}>
       {o ? (
@@ -420,8 +502,17 @@ export function OptionSheet({
             머물 수 있어요.
           </p>
         </>
+      ) : option.school ? (
+        <SchoolInfo career={career} option={option} />
       ) : (
         <p className={ui.body}>{option.subtitle}</p>
+      )}
+      {option.kind === 'enroll' && (
+        <p className={ui.notice} style={{ marginTop: 12 }}>
+          ICT융합학부 1학년으로 입학해 동아리 리그와 KUSF 클럽챔피언십을 뛰어요.
+          1학년이 끝나면 트랙을 고르고 {VARSITY_NAME} 입단 테스트를 볼 수
+          있어요.
+        </p>
       )}
       {option.kind === 'tryout' && (
         <>

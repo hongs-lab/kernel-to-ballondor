@@ -27,6 +27,23 @@ export function useBeats(times: readonly number[]): [number, () => void] {
   return [beat, skip];
 }
 
+export function useTween(ms: number): number {
+  const [t, setT] = useState(() => (prefersReducedMotion() ? 1 : 0));
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / ms);
+      setT(p);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ms]);
+  return t;
+}
+
 export function seeded(seed: number): () => number {
   let s = seed >>> 0 || 1;
   return () => {

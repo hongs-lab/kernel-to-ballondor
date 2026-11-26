@@ -232,6 +232,10 @@ export const COUNTRY_NAME: Record<string, string> = {
   GER: '독일',
   ITA: '이탈리아',
   FRA: '프랑스',
+  TUR: '튀르키예',
+  BRA: '브라질',
+  ARG: '아르헨티나',
+  MEX: '멕시코',
 };
 
 export interface TournamentDef {

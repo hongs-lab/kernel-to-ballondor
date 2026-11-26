@@ -2,25 +2,34 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeOffers } from './src/market.ts';
 import {
   ACTION_KEYS,
   C0,
   CIRCLES,
   DERBY_NAME,
   ENGINE_VERSION,
+  HIGH_SCHOOLS,
+  MIDDLE_SCHOOLS,
   NATIONS,
   PLAYABLE_CIRCLES,
+  Rng,
   ROSTER,
   ROSTER_BY_ID,
+  SCHOOL_BY_ID,
   STYLES,
+  START_AGE,
   START_OVR,
   START_TOTAL,
+  START_YEAR,
   TOURNAMENTS,
   applyAction,
   botAction,
   canAct,
   createCareer,
+  focusCandidates,
   keysFor,
+  leagueOfClub,
   ovrOf,
   leagueRecords,
   reduce,
@@ -29,9 +38,12 @@ import {
   rollStarter,
   rosterOf,
   rosterProblem,
+  rosterStarter,
+  schoolTestChance,
   strengthAttr,
   strengthLabel,
   trackPending,
+  YOUTH_GAP,
 } from './src/index.ts';
 
 const SRC = fileURLToPath(new URL('./src', import.meta.url));
@@ -178,8 +190,23 @@ for (const p of FIXTURES) {
   ROSTER_BY_ID[p.id] = p;
 }
 
+const SCHOOL = 'ms-ulsan';
+
 function input(seed, player = 'test-st') {
-  return { seed, player };
+  return {
+    seed,
+    player,
+    school: MIDDLE_SCHOOLS[seed % MIDDLE_SCHOOLS.length].id,
+  };
+}
+
+function toClub(inp) {
+  const s = createCareer(inp);
+  for (let n = 0; s.stage !== 'club' && n < 500; n += 1)
+    applyAction(s, botAction(s));
+  assert.equal(s.stage, 'club');
+  assert.equal(s.phase, 'preseason');
+  return s;
 }
 
 function replay(inp, log) {
@@ -324,19 +351,31 @@ assert.notEqual(
 );
 for (const p of ROSTER) {
   for (let seed = 1; seed <= 20; seed += 1) {
-    const c = createCareer(input(seed, p.id));
-    assert.equal(ovrOf(c.attrs, c.position), p.ovr ?? START_OVR, p.id);
+    const c = rosterStarter(input(seed, p.id));
+    assert.equal(ovrOf(c.attrs, p.position), p.ovr ?? START_OVR, p.id);
     if (p.range)
-      for (const k of keysFor(c.position))
+      for (const k of keysFor(p.position))
         assert.ok(c.attrs[k] >= p.range[0] && c.attrs[k] <= p.range[1], p.id);
+    const kid = createCareer(input(seed, p.id));
+    assert.equal(
+      ovrOf(kid.attrs, kid.position),
+      (p.ovr ?? START_OVR) - YOUTH_GAP,
+      `${p.id} 13세 OVR`,
+    );
+    for (const k of keysFor(kid.position)) {
+      assert.ok(kid.attrs[k] >= 20, `${p.id} ${k} ${kid.attrs[k]}`);
+      for (const j of keysFor(kid.position))
+        if (c.attrs[k] > c.attrs[j])
+          assert.ok(kid.attrs[k] > kid.attrs[j], `${p.id} ${k}>${j} 순서`);
+    }
   }
 }
 if (ROSTER_BY_ID['kernel-son-hyeon']) {
   for (let seed = 1; seed <= 40; seed += 1) {
-    const top = createCareer(input(seed, 'kernel-son-hyeon')).attrs;
+    const top = rosterStarter(input(seed, 'kernel-son-hyeon')).attrs;
     for (const p of ROSTER) {
       if (p.id === 'kernel-son-hyeon' || p.id === 'kernel-im-wonjun') continue;
-      const a = createCareer(input(seed, p.id)).attrs;
+      const a = rosterStarter(input(seed, p.id)).attrs;
       for (const k of keysFor(p.position))
         assert.ok(a[k] <= top[k], `${p.name} ${k} ${a[k]} > 손 현 ${top[k]}`);
     }
@@ -357,7 +396,11 @@ for (const p of ROSTER) {
 }
 
 const first = createCareer(input(7));
-assert.equal(first.stage, 'club');
+assert.equal(first.stage, 'middle');
+assert.equal(first.age, START_AGE);
+assert.equal(first.year, START_YEAR);
+assert.equal(first.uniYear, 1);
+assert.equal(first.school, MIDDLE_SCHOOLS[7 % MIDDLE_SCHOOLS.length].id);
 assert.equal(first.circle, 'circle-kernel');
 assert.equal(first.name, '시험 공격수');
 assert.equal(first.position, 'ST');
@@ -373,9 +416,10 @@ assert.equal(first.focus.length, 2);
 }
 {
   for (let seed = 1; seed <= 30; seed += 1) {
-    const w = createCareer(input(seed, 'test-both'));
-    assert.equal(w.foot, 'right');
-    assert.ok(w.weakFoot >= 75 && w.weakFoot <= 90, String(w.weakFoot));
+    const kid = createCareer(input(seed, 'test-both'));
+    assert.equal(kid.foot, 'right');
+    assert.ok(kid.weakFoot >= 75 && kid.weakFoot <= 90, String(kid.weakFoot));
+    const w = rosterStarter(input(seed, 'test-both'));
     const keys = keysFor('ST');
     const top = keys
       .slice()
@@ -390,7 +434,7 @@ assert.equal(first.focus.length, 2);
     );
   }
   for (let seed = 1; seed <= 30; seed += 1) {
-    const l = createCareer(input(seed, 'test-level'));
+    const l = rosterStarter(input(seed, 'test-level'));
     const keys = keysFor('LB');
     assert.equal(ovrOf(l.attrs, 'LB'), 58);
     assert.equal(
@@ -407,6 +451,10 @@ assert.equal(first.focus.length, 2);
     assert.deepEqual(
       createCareer(input(seed, 'test-words')).attrs,
       createCareer(input(seed, 'test-both')).attrs,
+    );
+    assert.deepEqual(
+      rosterStarter(input(seed, 'test-words')).attrs,
+      rosterStarter(input(seed, 'test-both')).attrs,
     );
   }
   assert.equal(strengthAttr('heading'), 'physical');
@@ -434,12 +482,17 @@ assert.equal(first.focus.length, 2);
     return lo >= hi && wk <= rl;
   };
   for (let seed = 1; seed <= 40; seed += 1) {
-    const cb = createCareer(input(seed, 'test-dual'));
+    const cb = createCareer({ seed, player: 'test-dual', school: SCHOOL });
     assert.equal(cb.position, 'CB');
     assert.equal(cb.altPosition, 'ST');
-    assert.deepEqual(cb.input, { seed, player: 'test-dual' });
+    assert.deepEqual(cb.input, { seed, player: 'test-dual', school: SCHOOL });
     assert.ok(ordered(cb, ['physical', 'defending'], ['pace']), `CB ${seed}`);
-    const st = createCareer({ seed, player: 'test-dual', position: 'ST' });
+    const st = createCareer({
+      seed,
+      player: 'test-dual',
+      school: SCHOOL,
+      position: 'ST',
+    });
     assert.equal(st.position, 'ST');
     assert.equal(st.altPosition, 'CB');
     assert.equal(st.input.position, 'ST');
@@ -447,10 +500,11 @@ assert.equal(first.focus.length, 2);
       ordered(st, ['physical', 'dribbling', 'shooting'], ['pace']),
       `ST ${seed}`,
     );
-    for (const s of [cb, st]) {
-      assert.equal(ovrOf(s.attrs, s.position), START_OVR);
+    for (const pos of ['CB', 'ST']) {
+      const s = rosterStarter({ seed, player: 'test-dual', position: pos });
+      assert.equal(ovrOf(s.attrs, pos), START_OVR);
       assert.equal(
-        keysFor(s.position).reduce((a, k) => a + s.attrs[k], 0),
+        keysFor(pos).reduce((a, k) => a + s.attrs[k], 0),
         START_TOTAL,
       );
     }
@@ -460,14 +514,29 @@ assert.equal(first.focus.length, 2);
     }
   }
   assert.deepEqual(
-    createCareer({ seed: 3, player: 'test-dual', position: 'CB' }).input,
-    { seed: 3, player: 'test-dual' },
+    createCareer({
+      seed: 3,
+      player: 'test-dual',
+      school: SCHOOL,
+      position: 'CB',
+    }).input,
+    { seed: 3, player: 'test-dual', school: SCHOOL },
   );
   assert.throws(() =>
-    createCareer({ seed: 3, player: 'test-dual', position: 'GK' }),
+    createCareer({
+      seed: 3,
+      player: 'test-dual',
+      school: SCHOOL,
+      position: 'GK',
+    }),
   );
   assert.throws(() =>
-    createCareer({ seed: 3, player: 'test-st', position: 'CB' }),
+    createCareer({
+      seed: 3,
+      player: 'test-st',
+      school: SCHOOL,
+      position: 'CB',
+    }),
   );
   {
     let switched = 0;
@@ -496,11 +565,30 @@ assert.equal(first.focus.length, 2);
 }
 assert.throws(() => createCareer(input(7, 'nobody')));
 assert.throws(() => createCareer({ seed: 7 }));
+assert.throws(() => createCareer({ seed: 7, player: 'test-st' }));
+assert.throws(() =>
+  createCareer({ seed: 7, player: 'test-st', school: 'ms-nowhere' }),
+);
+assert.throws(() =>
+  createCareer({ seed: 7, player: 'test-st', school: HIGH_SCHOOLS[0].id }),
+);
 assert.throws(() =>
   createCareer({ seed: 7, name: '아무개', circle: 'circle-kernel' }),
 );
 {
-  const rec = reduce(first, { t: 'play' }).history[0];
+  const youth = reduce(first, { t: 'play' }).history[0];
+  assert.equal(youth.stage, 'middle');
+  assert.equal(youth.clubId, first.school);
+  assert.ok(youth.table.some((r) => r.id === first.school));
+  assert.equal(
+    youth.table.reduce((a, r) => a + r.p, 0),
+    youth.table.length * (youth.table.length - 1) * 2,
+  );
+  assert.ok(youth.comps.some((l) => l.kind === 'youth-league'));
+  assert.equal(youth.national.length, 0);
+
+  const club = toClub(input(7));
+  const rec = reduce(club, { t: 'play' }).history[6];
   assert.equal(rec.stage, 'club');
   assert.equal(rec.table.length, CIRCLES.length);
   assert.ok(rec.table.some((r) => r.id === 'circle-kernel'));
@@ -520,7 +608,7 @@ assert.throws(() =>
   let passMath = 0;
   let passCs = 0;
   for (let seed = 1; seed <= 20; seed += 1) {
-    const base = reduce(reduce(createCareer(input(seed * 17)), { t: 'play' }), {
+    const base = reduce(reduce(toClub(input(seed * 17)), { t: 'play' }), {
       t: 'ack',
     });
     const gain = (track, key) => {
@@ -537,10 +625,9 @@ assert.throws(() =>
   }
   assert.ok(shootMath > shootCs, `트랙 슈팅 ${shootMath} > ${shootCs}`);
   assert.ok(passCs > passMath, `트랙 패스 ${passCs} > ${passMath}`);
-  const other = reduce(
-    reduce(createCareer(input(5, 'test-full')), { t: 'play' }),
-    { t: 'ack' },
-  );
+  const other = reduce(reduce(toClub(input(5, 'test-full')), { t: 'play' }), {
+    t: 'ack',
+  });
   assert.ok(!trackPending(other));
   assert.ok(!canAct(other, { t: 'track', id: 'computer' }));
 }
@@ -608,7 +695,7 @@ assert.throws(() =>
   let tried = 0;
   let passed = 0;
   for (let seed = 1; seed <= 60; seed += 1) {
-    let s = createCareer(input(seed * 31));
+    let s = toClub(input(seed * 31));
     s = reduce(reduce(s, { t: 'play' }), { t: 'ack' });
     if (!s.decision.options.some((o) => o.id === 'tryout')) continue;
     tried += 1;
@@ -634,6 +721,111 @@ assert.throws(() =>
     tried > 10 && passed > 0 && passed < tried,
     `tryout ${passed}/${tried}`,
   );
+}
+
+{
+  const kinds = new Set();
+  let tests = 0;
+  let passed = 0;
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const s = createCareer(input(seed * 101, ROSTER[seed % ROSTER.length].id));
+    const middle = s.school;
+    for (let n = 0; s.stage !== 'club' && n < 500; n += 1) {
+      if (s.phase === 'offseason') assert.equal(s.shop.length, 0);
+      if (s.phase === 'offseason' && s.decision && !s.tp && s.uniYear === 3) {
+        const ids = s.decision.options.map((o) => o.kind);
+        if (s.stage === 'middle') {
+          assert.ok(s.decision.options.some((o) => o.school === 'hs-normal'));
+          for (const o of s.decision.options.filter((x) => x.kind === 'school'))
+            assert.equal(SCHOOL_BY_ID[o.school].level, 'high');
+          const test = s.decision.options.find((o) => o.test);
+          if (test && seed % 2 === 0) {
+            const p = schoolTestChance(s, test.school);
+            assert.ok(p >= 0.05 && p <= 0.9);
+            tests += 1;
+            applyAction(s, { t: 'decide', id: test.id });
+            if (s.stage === 'high') {
+              passed += 1;
+              assert.equal(s.school, test.school);
+            } else {
+              assert.ok(!s.decision.options.some((o) => o.id === test.id));
+              assert.ok(s.decision.messages.length > 0);
+            }
+            continue;
+          }
+        } else assert.deepEqual(ids, ['enroll', 'retire']);
+      }
+      applyAction(s, botAction(s));
+    }
+    assert.equal(s.stage, 'club');
+    assert.equal(s.age, START_AGE + 6);
+    assert.equal(s.year, START_YEAR + 6);
+    assert.equal(s.uniYear, 1);
+    assert.deepEqual(
+      s.history.map((h) => h.stage),
+      ['middle', 'middle', 'middle', 'high', 'high', 'high'],
+    );
+    assert.ok(s.history.slice(0, 3).every((h) => h.clubId === middle));
+    assert.equal(SCHOOL_BY_ID[s.school].level, 'high');
+    assert.ok(s.history.slice(3).every((h) => h.clubId === s.school));
+    assert.ok(s.story.some((e) => e.kind === 'kernel'));
+    assert.ok(s.reputation >= 15 && s.reputation <= 35);
+    kinds.add(SCHOOL_BY_ID[s.school].kind);
+  }
+  assert.ok(kinds.size >= 2, [...kinds].join());
+  assert.ok(tests > 0 && passed < tests, `school test ${passed}/${tests}`);
+}
+
+{
+  const s = toClub(input(7));
+  applyAction(s, { t: 'play' });
+  const last = s.history[s.history.length - 1];
+  const seen = new Set();
+  let abroad = 0;
+  for (let i = 1; i <= 3000; i += 1)
+    for (const o of makeOffers(s, new Rng(i), last, {
+      count: 3,
+      kind: 'pro',
+      current: 44,
+      exclude: [],
+    })) {
+      seen.add(o.clubId);
+      if (leagueOfClub(s.world, o.clubId).country !== 'KOR') abroad += 1;
+    }
+  assert.ok(seen.size >= 30, `제안 구단 ${seen.size}곳`);
+  assert.ok(abroad > 0, '수준 밖 해외 구단 제안이 한 번도 없다');
+}
+
+{
+  const st = focusCandidates('ST');
+  assert.equal(st.length, 5);
+  assert.ok(!st.includes('defending'));
+  assert.ok(!focusCandidates('GK').includes('pace'));
+  const f = createCareer({ ...input(9), focus: ['passing', 'physical'] });
+  assert.deepEqual(f.focus, ['passing', 'physical']);
+  assert.deepEqual(f.input.focus, ['passing', 'physical']);
+  assert.deepEqual(createCareer(f.input).focus, f.focus);
+  assert.equal(createCareer(input(9)).input.focus, undefined);
+  for (const bad of [
+    [],
+    ['defending'],
+    ['pace', 'pace'],
+    ['pace', 'shooting', 'passing'],
+    ['reflexes'],
+  ])
+    assert.throws(() => createCareer({ ...input(9), focus: bad }), String(bad));
+  let mine = 0;
+  let base = 0;
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const gain = (focus) => {
+      const inp = focus ? { ...input(seed), focus } : input(seed);
+      const h = reduce(createCareer(inp), { t: 'play' }).history[0];
+      return h.attrsEnd.passing - h.attrsStart.passing;
+    };
+    mine += gain(['passing', 'physical']);
+    base += gain();
+  }
+  assert.ok(mine > base, `집중 육성 패스 성장 ${mine} > ${base}`);
 }
 
 const fresh = createCareer(input(42));

@@ -49,16 +49,23 @@ export const TRACK_BY_ID: Record<string, TrackDef> = Object.fromEntries(
   TRACKS.map((t) => [t.id, t]),
 );
 
-export function trackTrain(
-  id: string,
+export function posTrain(
+  train: Partial<Record<AttrKey, number>>,
   position: Position,
 ): Partial<Record<AttrKey, number>> {
   const out: Partial<Record<AttrKey, number>> = {};
-  for (const [k, v] of Object.entries(TRACK_BY_ID[id]?.train ?? {})) {
+  for (const [k, v] of Object.entries(train)) {
     const key = position === 'GK' ? (GK_EQUIV[k as AttrKey] ?? k) : k;
     out[key as AttrKey] = (out[key as AttrKey] ?? 0) + v;
   }
   return out;
+}
+
+export function trackTrain(
+  id: string,
+  position: Position,
+): Partial<Record<AttrKey, number>> {
+  return posTrain(TRACK_BY_ID[id]?.train ?? {}, position);
 }
 
 export function bestTrack(position: Position): TrackDef {

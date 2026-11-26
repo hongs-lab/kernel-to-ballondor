@@ -1,4 +1,11 @@
-import { ROSTER, applyAction, botAction, createCareer } from './src/index.ts';
+import {
+  MIDDLE_SCHOOLS,
+  ROSTER,
+  SCHOOL_BY_ID,
+  applyAction,
+  botAction,
+  createCareer,
+} from './src/index.ts';
 
 const N = Number(process.argv[2] ?? 300);
 const peaks = [];
@@ -13,10 +20,16 @@ let clubToPro = 0;
 let neverPro = 0;
 let tryouts = 0;
 let tryoutFails = 0;
+const kernelGap = [];
+const highKind = {};
 
 for (let i = 0; i < N; i += 1) {
   const seed = (i * 2654435761) >>> 0;
-  const input = { seed, player: ROSTER[i % ROSTER.length].id };
+  const input = {
+    seed,
+    player: ROSTER[i % ROSTER.length].id,
+    school: MIDDLE_SCHOOLS[i % MIDDLE_SCHOOLS.length].id,
+  };
   const position = ROSTER[i % ROSTER.length].position;
   const t0 = performance.now();
   const s = createCareer(input);
@@ -26,6 +39,12 @@ for (let i = 0; i < N; i += 1) {
     guard += 1;
   }
   ms += performance.now() - t0;
+  const club = s.history.find((h) => h.stage === 'club');
+  if (club)
+    kernelGap.push(club.ovrStart - (ROSTER[i % ROSTER.length].ovr ?? 50));
+  const high = s.history.find((h) => h.stage === 'high');
+  const kind = high ? SCHOOL_BY_ID[high.clubId].kind : 'none';
+  highKind[kind] = (highKind[kind] ?? 0) + 1;
   peaks.push(s.peak);
   ballons.push(s.ballon.length);
   if (s.ballon.length > 0) ballonCareers += 1;
@@ -66,5 +85,12 @@ console.log(
 );
 console.log(
   `축구부 입단 ${((varsity / N) * 100).toFixed(1)}% · 동아리→프로 직행 ${((clubToPro / N) * 100).toFixed(1)}% · 프로 못 감 ${((neverPro / N) * 100).toFixed(1)}% · 테스트 탈락 ${tryoutFails}/${tryouts}`,
+);
+console.log(
+  `커널 입학 OVR − 명단 OVR p10 ${q(kernelGap, 0.1)} · p50 ${q(kernelGap, 0.5)} · p90 ${q(kernelGap, 0.9)} · 고교 ${Object.entries(
+    highKind,
+  )
+    .map(([k, n]) => `${k} ${((n / N) * 100).toFixed(0)}%`)
+    .join(' · ')}`,
 );
 console.log('ballon by position', pos);

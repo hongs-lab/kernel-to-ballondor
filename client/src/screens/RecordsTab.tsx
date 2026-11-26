@@ -20,9 +20,11 @@ const AMATEUR = new Set([
   'uni-league',
   'circle-cup',
   'circle-league',
+  'youth-cup',
+  'youth-league',
 ]);
 const amateurAward = (id: string) =>
-  id.startsWith('uni-') || id.startsWith('circle-');
+  id.startsWith('uni-') || id.startsWith('circle-') || id.startsWith('youth-');
 
 function sumLines(lines: CompLine[]) {
   return {
@@ -127,7 +129,7 @@ export function RecordsTab({ career }: { career: CareerState }) {
               ['all', '전체'],
               ['pro', '클럽'],
               ['national', '대표팀'],
-              ['uni', '대학·동아리'],
+              ['uni', '학교'],
             ] as [Kind, string][]
           ).map(([k, label]) => (
             <button

@@ -18,6 +18,14 @@ import {
   type AmateurOpp,
 } from './data/circles.ts';
 import { majorOf } from './data/majors.ts';
+import {
+  SCHOOLS,
+  SCHOOL_OPPS,
+  circuitOf,
+  schoolOf,
+  type SchoolKind,
+  type SchoolLevel,
+} from './data/schools.ts';
 import { NATIONS, NATION_BY_ID, TOURNAMENTS } from './data/nations.ts';
 import {
   ACTION_ATTR,
@@ -927,40 +935,218 @@ export function uniSeason(c: Ctx): void {
   driftForm(s.world, rng, UNI_REGION);
 }
 
-const EXTRA: Record<'AFC' | 'CONCACAF' | 'WORLD', Opp[]> = {
-  AFC: [
-    { name: '알사드', s: 72 },
-    { name: '알두하일', s: 70 },
-    { name: '알아인', s: 71 },
-    { name: '샤바브 알아흘리', s: 70 },
-    { name: '페르세폴리스', s: 69 },
-    { name: '부리람 유나이티드', s: 68 },
-    { name: '조호르 다룰 탁짐', s: 68 },
-    { name: '멜버른 시티', s: 67 },
-  ],
-  CONCACAF: [
-    { name: '클럽 아메리카', s: 75 },
-    { name: '몬테레이', s: 74 },
-    { name: '티그레스 UANL', s: 74 },
-    { name: '크루스 아술', s: 73 },
-    { name: '톨루카', s: 73 },
-    { name: '파추카', s: 72 },
-  ],
-  WORLD: [
-    { name: '플라멩구', s: 80 },
-    { name: '팔메이라스', s: 79 },
-    { name: '리버 플레이트', s: 78 },
-    { name: '보카 주니어스', s: 77 },
-    { name: '플루미넨시', s: 76 },
-    { name: '몬테레이', s: 74 },
-  ],
-};
+interface Side extends Opp {
+  id: string;
+  tilt: Tilt;
+}
 
-function poolFor(
+function schoolSides(
+  s: CareerState,
+  level: SchoolLevel,
+  kinds: SchoolKind[],
+): Side[] {
+  const form = (id: string) => s.world.form[id] ?? 0;
+  return [
+    ...SCHOOLS.filter((x) => x.level === level && kinds.includes(x.kind)).map(
+      (x) => ({
+        id: x.id,
+        name: x.name,
+        s: x.s + form(x.id),
+        tilt: { atk: x.style.atk, def: x.style.def },
+      }),
+    ),
+    ...kinds
+      .flatMap((k) => SCHOOL_OPPS[level][k])
+      .map((o) => ({
+        id: o.name,
+        name: o.name,
+        s: o.s + form(o.name),
+        tilt: FLAT,
+      })),
+  ];
+}
+
+function pickSide(
   c: Ctx,
-  conf: 'UEFA' | 'AFC' | 'CONCACAF',
-  excludeLeague: string,
-): Opp[] {
+  pool: Side[],
+  target: number,
+  used: Set<string>,
+): Opp {
+  const left = pool.filter((o) => !used.has(o.id));
+  const o = c.rng.weighted(
+    left.length > 0 ? left : pool,
+    (x) => 1 / (1 + Math.abs(x.s - target)),
+  );
+  used.add(o.id);
+  return { name: o.name, s: o.s + c.rng.normal(0, 0.8), tilt: o.tilt };
+}
+
+export function youthSeason(c: Ctx): void {
+  const { s, rng, rec } = c;
+  const me = schoolOf(s.school);
+  const names = circuitOf(me);
+  const team = c.strength;
+  const part = c.part;
+  const cupPart = CUP_PART[c.role];
+  const normal = me.kind === 'normal';
+  rec.months = MONTHS_SPRING.slice();
+  const circuit = schoolSides(s, me.level, [me.kind]).filter(
+    (x) => x.id !== me.id,
+  );
+  const open = normal
+    ? circuit
+    : schoolSides(s, me.level, ['youth', 'elite']).filter(
+        (x) => x.id !== me.id,
+      );
+  const center = open.reduce((n, x) => n + x.s, 0) / open.length;
+  const group = (line: CompLine, pool: Side[], used: Set<string>) =>
+    groupStage(
+      c,
+      line,
+      [
+        pickSide(c, pool, center - 2, used),
+        pickSide(c, pool, center, used),
+        pickSide(c, pool, center + 1, used),
+      ],
+      team,
+      part,
+      'uni',
+      4,
+    );
+  const cup = (line: CompLine, pool: Side[], used: Set<string>, n: number) =>
+    knockout(
+      c,
+      line,
+      roundNames(n),
+      (i) => pickSide(c, pool, center + 1 + i * 1.2, used),
+      team,
+      cupPart,
+      'uni',
+      () => false,
+    );
+
+  c.step = 0;
+  if (!s.history.some((h) => h.clubId === me.id))
+    moment(
+      c,
+      normal ? `${me.name} 학교스포츠클럽 가입` : `${me.name} 축구부 입단`,
+      'info',
+    );
+
+  if (names.spring) {
+    const spring = newLine('youth-spring', names.spring, 'youth-cup', me.name);
+    const used = new Set<string>();
+    if (group(spring, open, used)) {
+      c.step = 1;
+      cup(spring, open, used, 4);
+      if (spring.won) moment(c, `${names.spring} 우승!`, 'gold');
+    } else spring.result = '조별리그 탈락';
+    rec.comps.push(spring);
+  }
+
+  const league = newLine('youth-league', names.league, 'youth-league', me.name);
+  const mid = newLine('youth-mid', names.mid, 'youth-cup', me.name);
+  const teams: Side[] = [
+    { id: me.id, name: me.name, s: team, tilt: c.tilt },
+    ...rng.shuffle(circuit).slice(0, 7),
+  ];
+  const rows = teams.map((x) => emptyRow(x.id, x.name));
+  const rounds = roundRobin(teams.length, true);
+  const half = Math.ceil(rounds.length / 2);
+  rounds.forEach((pairs, r) => {
+    c.step =
+      r < half
+        ? 1 + Math.floor((r / half) * 4)
+        : 7 + Math.floor(((r - half) / (rounds.length - half)) * 2);
+    if (r === half) {
+      c.step = 6;
+      const used = new Set<string>();
+      if (normal) cup(mid, circuit, used, 3);
+      else if (group(mid, circuit, used)) cup(mid, circuit, used, 4);
+      else mid.result = '조별리그 탈락';
+      if (mid.won) moment(c, `${names.mid} 우승!`, 'gold');
+      c.step = 7;
+    }
+    for (const [h, a] of pairs) {
+      if (h === 0 || a === 0) {
+        const o = h === 0 ? a : h;
+        const [gf, ga] = play(
+          c,
+          league,
+          team,
+          teams[o].s,
+          h === 0,
+          part,
+          'uni',
+          teams[o].name,
+          teams[o].tilt,
+        );
+        record(rows[0], gf, ga);
+        record(rows[o], ga, gf);
+      } else {
+        const [gh, ga] = scoreline(
+          rng,
+          teams[h].s,
+          teams[a].s,
+          0.3,
+          teams[h].tilt,
+          teams[a].tilt,
+        );
+        record(rows[h], gh, ga);
+        record(rows[a], ga, gh);
+      }
+    }
+  });
+  const spots = normal ? 1 : 2;
+  const table = sortTable(rows).map((row, i) => ({
+    ...row,
+    mark: (i === 0
+      ? 'champion'
+      : i < spots
+        ? 'continental'
+        : '') as TableRow['mark'],
+  }));
+  const rank = table.findIndex((x) => x.id === me.id) + 1;
+  league.result = `${rank}위`;
+  if (rank === 1) {
+    league.won = true;
+    moment(c, `${names.league} 1위!`, 'gold');
+  }
+  rec.comps.push(league, mid);
+  rec.table = table;
+  rec.tableName = names.league;
+
+  c.step = 9;
+  const kings = newLine('youth-kings', names.kings, 'youth-cup', me.name);
+  if (rank <= spots) {
+    cup(kings, open, new Set<string>(), normal ? 3 : 4);
+    if (kings.won) {
+      moment(c, `${names.kings} 우승!`, 'gold');
+      story(s, 'youth-kings', `${me.name}의 ${names.kings} 우승을 이끌었다.`);
+    }
+  } else kings.result = '리그 성적으로 출전권 미획득';
+  rec.comps.push(kings);
+  driftForm(
+    s.world,
+    rng,
+    teams.map((x) => x.id),
+  );
+}
+
+const EXTRA_AFC: Opp[] = [
+  { name: '알사드', s: 72 },
+  { name: '알두하일', s: 70 },
+  { name: '알아인', s: 71 },
+  { name: '샤바브 알아흘리', s: 70 },
+  { name: '페르세폴리스', s: 69 },
+  { name: '부리람 유나이티드', s: 68 },
+  { name: '조호르 다룰 탁짐', s: 68 },
+  { name: '멜버른 시티', s: 67 },
+];
+
+type ClubConf = 'UEFA' | 'AFC' | 'CONCACAF' | 'CONMEBOL';
+
+function poolFor(c: Ctx, conf: ClubConf, excludeLeague: string): Opp[] {
   const out: Opp[] = [];
   for (const league of LEAGUES) {
     if (league.conf !== conf || league.tier !== 1) continue;
@@ -970,8 +1156,7 @@ function poolFor(
       out.push({ name: club.name, s: clubStrength(c.s.world, club.id) });
     }
   }
-  if (conf === 'AFC') out.push(...EXTRA.AFC);
-  if (conf === 'CONCACAF') out.push(...EXTRA.CONCACAF);
+  if (conf === 'AFC') out.push(...EXTRA_AFC);
   return out;
 }
 
@@ -993,7 +1178,7 @@ export function proSeason(c: Ctx): void {
   const rows = clubs.map((cl) => emptyRow(cl.id, cl.name));
   const me = clubs.findIndex((cl) => cl.id === c.teamId);
   const leagueLine = newLine(league.id, league.name, 'league', c.team);
-  const rounds = roundRobin(clubs.length, true);
+  const rounds = roundRobin(clubs.length, clubs.length <= 24);
 
   const cupLine = league.cup
     ? newLine(`cup-${league.country}`, league.cup, 'cup', c.team)
@@ -1015,11 +1200,7 @@ export function proSeason(c: Ctx): void {
     : null;
   let contStage = 0;
   const contPool = cont
-    ? poolFor(
-        c,
-        CONTINENTAL[cont.comp].conf as 'UEFA' | 'AFC' | 'CONCACAF',
-        league.id,
-      )
+    ? poolFor(c, CONTINENTAL[cont.comp].conf as ClubConf, league.id)
     : [];
 
   const cupAt = new Set(
@@ -1093,8 +1274,9 @@ export function proSeason(c: Ctx): void {
     if (contLine && cont && r === contPhaseAt && contStage === 0) {
       const base = CONTINENTAL[cont.comp].base;
       const isUefa = CONTINENTAL[cont.comp].conf === 'UEFA';
+      const groups = CONTINENTAL[cont.comp].conf === 'CONMEBOL';
       let pts = 0;
-      const games = cont.comp === 'ccc' ? 0 : isUefa ? 8 : 8;
+      const games = cont.comp === 'ccc' ? 0 : groups ? 6 : 8;
       for (let g = 0; g < games; g += 1) {
         const o = pickOpp(c, contPool, base + rng.normal(0, 3));
         const before = snap(contLine);
@@ -1108,10 +1290,17 @@ export function proSeason(c: Ctx): void {
           'club',
           o.name,
         );
-        logGame(contLine, '리그 페이즈', o.name, gf, ga, before);
+        logGame(
+          contLine,
+          groups ? '조별리그' : '리그 페이즈',
+          o.name,
+          gf,
+          ga,
+          before,
+        );
         pts += gf > ga ? 3 : gf === ga ? 1 : 0;
       }
-      if (games === 0 || pts >= (isUefa ? 15 : 12)) contStage = 1;
+      if (games === 0 || pts >= (isUefa ? 15 : groups ? 10 : 12)) contStage = 1;
       else if (isUefa && pts >= 10) {
         const o = pickOpp(c, contPool, base + 1);
         const before = snap(contLine);
@@ -1194,7 +1383,8 @@ export function proSeason(c: Ctx): void {
     const line = newLine('cwc', 'FIFA 클럽 월드컵', 'cwc', c.team);
     const pool = [
       ...poolFor(c, 'UEFA', '').filter((o) => o.s >= 80),
-      ...EXTRA.WORLD,
+      ...poolFor(c, 'CONMEBOL', '').filter((o) => o.s >= 75),
+      ...poolFor(c, 'CONCACAF', '').filter((o) => o.s >= 74),
       ...poolFor(c, 'AFC', '').filter((o) => o.s >= 74),
     ];
     if (
@@ -1241,6 +1431,7 @@ function clubWorldCupEligible(c: Ctx, league: LeagueDef): boolean {
   if (league.conf === 'UEFA') return s >= 85;
   if (league.conf === 'AFC') return s >= 78;
   if (league.conf === 'CONCACAF') return s >= 75;
+  if (league.conf === 'CONMEBOL') return s >= 76;
   return false;
 }
 
@@ -1505,6 +1696,8 @@ export function proRole(
 }
 
 export function teamLabel(s: CareerState): string {
+  if (s.stage === 'middle' || s.stage === 'high')
+    return schoolOf(s.school).name;
   if (s.stage === 'club') return circleOf(s.circle).name;
   if (s.stage === 'uni') return UOU_NAME;
   if (s.stage === 'military' && s.military === 'active') return '현역 복무';
@@ -1512,6 +1705,8 @@ export function teamLabel(s: CareerState): string {
 }
 
 export function leagueLabel(s: CareerState): string {
+  if (s.stage === 'middle' || s.stage === 'high')
+    return circuitOf(schoolOf(s.school)).league;
   if (s.stage === 'club') return CIRCLE_LEAGUE_NAME;
   if (s.stage === 'uni') return 'U리그';
   if (!s.contract) return '';

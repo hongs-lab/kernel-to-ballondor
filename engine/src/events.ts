@@ -63,10 +63,199 @@ const isPro = (s: CareerState) => s.stage === 'pro';
 const isUni = (s: CareerState) => s.stage === 'uni';
 const isClub = (s: CareerState) => s.stage === 'club';
 const isStudent = (s: CareerState) => isUni(s) || isClub(s);
+const isYouth = (s: CareerState) => s.stage === 'middle' || s.stage === 'high';
 const teamWord = (s: CareerState) =>
   isClub(s) ? circleOf(s.circle).name : '축구부';
 
 const DEFS: TpDef[] = [
+  {
+    id: 'youth-exam',
+    scene: 'classroom',
+    weight: 3,
+    cooldown: 3,
+    when: isYouth,
+    build: () => ({
+      title: '기말고사와 주말리그',
+      body: '기말고사 전날이 주말리그 경기예요. 부모님은 학원에 가라고 하시고, 감독님은 꼭 나오라고 해요.',
+      param: '',
+      options: [
+        {
+          id: 'study',
+          label: '학원에 간다',
+          desc: '사기 +6 · 다음 시즌 성장 조금 감소',
+        },
+        {
+          id: 'train',
+          label: '경기장으로 간다',
+          desc: '집중 육성 능력치 +1 · 사기 −4',
+        },
+      ],
+    }),
+    apply: (s, _rng, option) => {
+      if (option === 'study') {
+        addMorale(s, 6);
+        s.next.growth -= 0.03;
+        return {
+          text: '시험을 잘 봤어요. 부모님 얼굴이 밝아졌어요. 사기 +6',
+          good: true,
+        };
+      }
+      const parts = s.focus.map((k) => up(s, k, 1));
+      addMorale(s, -4);
+      return {
+        text: `경기는 뛰었지만 시험은 망쳤어요. ${parts.join(' · ')}`,
+        good: true,
+      };
+    },
+  },
+  {
+    id: 'youth-callup',
+    scene: 'stadium',
+    weight: 3,
+    cooldown: 2,
+    when: (s, last) => isYouth(s) && last.apps >= 10 && last.avgRating >= 6.8,
+    build: (s) => ({
+      title: '연령별 대표 상비군 소집',
+      body: `대한축구협회가 ${s.stage === 'middle' ? 'U-15' : 'U-17'} 상비군 훈련에 불렀어요. 학교 대회 일정과 겹쳐요.`,
+      param: '',
+      options: [
+        {
+          id: 'go',
+          label: '상비군 훈련에 간다',
+          desc: '명성 +5 · 집중 육성 능력치 +1',
+        },
+        {
+          id: 'stay',
+          label: '학교 대회에 집중한다',
+          desc: '사기 +4 · 다음 시즌 역할 한 단계 위',
+        },
+      ],
+    }),
+    apply: (s, _rng, option) => {
+      if (option === 'go') {
+        addRep(s, 5);
+        const parts = s.focus.map((k) => up(s, k, 1));
+        return {
+          text: `대표팀 형들과 공을 차며 눈이 높아졌어요. 명성 +5 · ${parts.join(' · ')}`,
+          good: true,
+        };
+      }
+      addMorale(s, 4);
+      s.next.role += 1;
+      return {
+        text: '팀에 남아 대회를 준비했어요. 감독님의 믿음이 커졌어요. 사기 +4',
+        good: true,
+      };
+    },
+  },
+  {
+    id: 'growth-spurt',
+    scene: 'home',
+    weight: 2.5,
+    cooldown: 99,
+    when: (s) => isYouth(s) && s.age >= 14 && s.age <= 16,
+    build: () => ({
+      title: '성장통',
+      body: '한 해에 키가 10cm 넘게 컸어요. 무릎이 시큰거리고 몸이 내 몸 같지 않아요.',
+      param: '',
+      options: [
+        {
+          id: 'rest',
+          label: '쉬어 가며 몸을 만든다',
+          desc: '피지컬 +2 · 다음 시즌 부상 위험 감소',
+        },
+        {
+          id: 'push',
+          label: '참고 계속 뛴다',
+          desc: '다음 시즌 성장 +5% · 사기 −3',
+        },
+      ],
+    }),
+    apply: (s, _rng, option) => {
+      if (option === 'rest') {
+        s.next.injury += 0.2;
+        return {
+          text: `커진 키에 몸이 맞춰졌어요. ${up(s, 'physical', 2)}`,
+          good: true,
+        };
+      }
+      s.next.growth += 0.05;
+      addMorale(s, -3);
+      return { text: '이를 악물고 뛰었어요. 사기 −3', good: true };
+    },
+  },
+  {
+    id: 'youth-camp',
+    scene: 'airport',
+    weight: 2,
+    cooldown: 99,
+    when: (s, last) =>
+      isYouth(s) && (s.reputation >= 12 || last.trophies.length > 0),
+    build: () => ({
+      title: '해외 유스 연수',
+      body: '유럽 구단 유스팀에서 2주 동안 함께 훈련할 기회가 생겼어요. 방학 동안 다녀올 수 있어요.',
+      param: '',
+      options: [
+        {
+          id: 'go',
+          label: '연수를 다녀온다',
+          desc: '드리블 +1 · 패스 +1 · 사기 +3',
+        },
+        {
+          id: 'stay',
+          label: '팀 동계 훈련에 남는다',
+          desc: '다음 시즌 역할 한 단계 위',
+        },
+      ],
+    }),
+    apply: (s, _rng, option) => {
+      if (option === 'go') {
+        addMorale(s, 3);
+        return {
+          text: `또래 유럽 선수들의 템포에 놀랐어요. ${up(s, 'dribbling', 1)} · ${up(s, 'passing', 1)}`,
+          good: true,
+        };
+      }
+      s.next.role += 1;
+      return { text: '동계 훈련에서 주전 경쟁에 앞서 나갔어요.', good: true };
+    },
+  },
+  {
+    id: 'youth-highlight',
+    scene: 'home',
+    weight: 2,
+    cooldown: 3,
+    when: (s, last) =>
+      isYouth(s) && (last.goals + last.assists >= 6 || last.avgRating >= 7),
+    build: (s) => ({
+      title: '하이라이트 영상',
+      body: `유소년 축구 채널에 ${s.name}의 골 장면 모음이 올라왔어요. 조회 수가 빠르게 오르고 있어요.`,
+      param: '',
+      options: [
+        { id: 'read', label: '댓글을 다 읽어 본다', desc: '명성 +4 · 사기 +3' },
+        {
+          id: 'train',
+          label: '폰을 끄고 훈련한다',
+          desc: '집중 육성 능력치 +1',
+        },
+      ],
+    }),
+    apply: (s, _rng, option) => {
+      if (option === 'read') {
+        addRep(s, 4);
+        addMorale(s, 3);
+        return {
+          text: '칭찬 댓글에 힘이 났어요. 명성 +4 · 사기 +3',
+          good: true,
+        };
+      }
+      const parts = s.focus.map((k) => up(s, k, 1));
+      return {
+        text: `들뜨지 않고 훈련했어요. ${parts.join(' · ')}`,
+        good: true,
+      };
+    },
+  },
   {
     id: 'exam-week',
     scene: 'campus',
@@ -117,7 +306,7 @@ const DEFS: TpDef[] = [
     scene: 'river',
     weight: 3,
     cooldown: 4,
-    when: (s) => s.age <= 30,
+    when: (s) => s.age <= 30 && !isYouth(s),
     build: () => ({
       title: '태화강 러닝 크루',
       body: '태화강 국가정원을 달리는 러닝 크루가 비시즌에 같이 뛰자고 해요. 새벽 6시, 십리대숲 코스예요.',

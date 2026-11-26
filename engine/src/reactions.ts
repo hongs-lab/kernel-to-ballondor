@@ -102,7 +102,13 @@ export function seasonReactions(s: CareerState, rec: SeasonRecord): Reaction[] {
     hashSeed(`reactions:${s.seed}:${s.input.player}:${rec.year}:${rec.label}`),
   );
   const side: Side =
-    rec.stage === 'club' ? 'club' : rec.stage === 'uni' ? 'uni' : 'pro';
+    rec.stage === 'middle' || rec.stage === 'high'
+      ? 'youth'
+      : rec.stage === 'club'
+        ? 'club'
+        : rec.stage === 'uni'
+          ? 'uni'
+          : 'pro';
   const tone = toneOf(rec);
   let headline = rng.pick(HEADLINES[side][tone]);
   const ballon = rec.ballonRank === 1;

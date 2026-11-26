@@ -5,7 +5,7 @@ import {
   keysFor,
   type StyleDef,
 } from './data/positions.ts';
-import { majorOf } from './data/majors.ts';
+import { majorOf, type MajorDef } from './data/majors.ts';
 import { AGING_CAP } from './data/shop.ts';
 import { Rng, hashSeed } from './rng.ts';
 import type {
@@ -34,9 +34,21 @@ export interface StarterOpts {
 
 export const START_OVR = 50;
 export const START_TOTAL = 282;
-export const START_AGE = 19;
-export const START_YEAR = 2026;
+export const START_AGE = 13;
+export const START_YEAR = 2020;
 export const MAX_ATTR = 99;
+
+// 중1(13세) 시작 OVR = 명단 OVR − YOUTH_GAP. 능력치 모양은 그대로 두고 20 쪽으로 눌러 만든다.
+// 중·고 6시즌 성장(YOUTH_GROWTH)과 함께 맞춘다. 바꾸면 ENGINE_VERSION 을 올리고 pnpm balance 로 확인한다.
+export const YOUTH_GAP = 15;
+
+export function youthAttrs(attrs: Attrs, position: Position): Attrs {
+  const o = ovrExact(attrs, position);
+  const f = (o - YOUTH_GAP - 20) / (o - 20);
+  const out = { ...attrs };
+  for (const k of keysFor(position)) out[k] = 20 + (attrs[k] - 20) * f;
+  return out;
+}
 
 export function emptyAttrs(): Attrs {
   return {
@@ -358,6 +370,16 @@ function baseGrowth(age: number): number {
   return table[age] ?? 0;
 }
 
+// 중·고 나이별 기본 성장 (숨은 성장 곡선·속도는 19세부터). 바꾸면 ENGINE_VERSION 을 올리고 pnpm balance 로 확인한다.
+const YOUTH_GROWTH: Record<number, number> = {
+  13: 2.4,
+  14: 2.6,
+  15: 2.6,
+  16: 2.5,
+  17: 2.4,
+  18: 2.3,
+};
+
 function curveFactor(curve: Curve, age: number): number {
   if (curve === 'early') return age <= 22 ? 1.25 : age <= 25 ? 0.9 : 0.55;
   if (curve === 'late') {
@@ -377,19 +399,24 @@ export interface GrowthInput {
   adaptPenalty: number;
   boost?: number;
   train?: Partial<Record<AttrKey, number>>;
+  youth?: boolean;
 }
 
 export function develop(s: CareerState, rng: Rng, g: GrowthInput): number {
   const before = ovrExact(s.attrs, s.position);
   const keys = keysFor(s.position);
   const w = WEIGHTS[s.position];
-  const major = majorOf(s.major);
+  const major: Partial<MajorDef> = g.youth ? {} : majorOf(s.major);
   const h = s.hidden;
 
-  let growth = baseGrowth(s.age) * curveFactor(h.curve, s.age) * h.speed;
+  let growth = g.youth
+    ? (YOUTH_GROWTH[s.age] ?? 0)
+    : baseGrowth(s.age) * curveFactor(h.curve, s.age) * h.speed;
   const gap = h.potential - before;
   growth *= clamp(gap / 4.5, 0, 1.25);
-  growth *= 0.32 + 0.68 * clamp(g.share, 0, 1);
+  growth *= g.youth
+    ? 0.6 + 0.4 * clamp(g.share, 0, 1)
+    : 0.32 + 0.68 * clamp(g.share, 0, 1);
   growth *= 1 + clamp((g.avgRating - 6.6) * 0.35, -0.2, 0.3);
   growth *= 1 + clamp((g.teamStrength - before) * 0.01, -0.08, 0.1);
   growth *=

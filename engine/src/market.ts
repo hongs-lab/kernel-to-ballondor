@@ -10,7 +10,7 @@ import { majorOf } from './data/majors.ts';
 import { NATION_BY_ID } from './data/nations.ts';
 import { dpow2 } from './dmath.ts';
 import { ROLE_LABEL, ovr, roleFromGap, shiftRole } from './player.ts';
-import type { Rng } from './rng.ts';
+import { hashSeed, type Rng } from './rng.ts';
 import type {
   CareerState,
   Offer,
@@ -93,6 +93,21 @@ function yearsFor(s: CareerState, rng: Rng): number {
   return 1;
 }
 
+// 제안 구단 고르기. 수준이 맞는 구단(floor~cap)이 주로 오고, 벗어날수록 빠르게 줄어요.
+// 어느 리그의 어느 구단이든 제안 한 장마다 최소 OFFER_MIN(백만분의 1) 확률이 있어요.
+// 구단 관심도는 커리어·시즌마다 0.4~2.4배로 새로 정해져요. 바꾸면 ENGINE_VERSION 을 올린다.
+const OFFER_MIN = 1e-6;
+
+function reach(str: number, floor: number, cap: number): number {
+  const d = str > cap ? str - cap : str < floor ? floor - str : 0;
+  return 1 / (1 + d * d * d);
+}
+
+function interest(s: CareerState, clubId: string): number {
+  const u = hashSeed(`interest:${s.seed}:${clubId}:${s.year}`) / 4294967296;
+  return dpow2((u - 0.5) * 2.5);
+}
+
 interface OfferOpts {
   count: number;
   kind: OfferKind;
@@ -125,9 +140,10 @@ export function makeOffers(
       if (o.exclude.includes(club.id) || club.id === SANGMU_ID) continue;
       const lg = leagueOfClub(s.world, club.id);
       const str = clubStrength(s.world, club.id);
-      if (str > cap || str < floor) continue;
       if (o.loan && str > m + 1) continue;
-      let w = 1 / (1 + Math.abs(str - (m - 2)) * 0.35);
+      let w =
+        (reach(str, floor, cap) * interest(s, club.id)) /
+        (1 + Math.abs(str - (m - 2)) * 0.35);
       const home = lg.country === s.nationality;
       if (home) w *= korean ? 2.4 : 1.8;
       if (
@@ -143,12 +159,13 @@ export function makeOffers(
       candidates.push({ id: club.id, league: lg, str, w });
     }
   }
+  const total = candidates.reduce((n, x) => n + x.w, 0);
   const offers: Offer[] = [];
   const used = new Set<string>();
   for (let i = 0; i < o.count && candidates.length > used.size; i += 1) {
     const pick = rng.weighted(
       candidates.filter((x) => !used.has(x.id)),
-      (x) => x.w,
+      (x) => x.w / total + OFFER_MIN,
     );
     used.add(pick.id);
     let role = roleFromGap(m - pick.str + rng.normal(0, 1.2));

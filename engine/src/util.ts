@@ -46,6 +46,15 @@ export function formatMoney(value: number): string {
   return `${commas(value)}원`;
 }
 
+export function josa(
+  word: string,
+  pair: '을를' | '이가' | '은는' | '과와',
+): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const batchim = code >= 0 && code <= 11171 && code % 28 !== 0;
+  return word + pair[batchim ? 0 : 1];
+}
+
 export class EngineError extends Error {
   constructor(message: string) {
     super(message);

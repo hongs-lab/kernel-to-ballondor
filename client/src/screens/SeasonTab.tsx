@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   SANGMU_ID,
   formatMoney,
+  schoolTestChance,
   trackPending,
   tryoutChance,
   type CareerState,
@@ -36,10 +37,12 @@ export function LeagueTable({
   rows,
   me,
   title,
+  youth,
 }: {
   rows: TableRow[];
   me: string | null;
   title: string;
+  youth?: boolean;
 }) {
   return (
     <section className={ui.panel}>
@@ -81,11 +84,15 @@ export function LeagueTable({
         ))}
       </div>
       <p className={ui.note} style={{ marginTop: 10 }}>
-        {title.startsWith('U리그')
-          ? '레몬색 권역 1위 · 빨간색 왕중왕전 진출'
-          : title.startsWith('교내')
-            ? '레몬색 교내 리그 우승'
-            : '레몬색 우승 · 빨간색 대륙 대회 또는 승격 · 파란색 강등'}
+        {youth
+          ? rows.some((r) => r.mark === 'continental')
+            ? '레몬색 리그 1위 · 빨간색 왕중왕전 진출'
+            : '레몬색 리그 1위 · 전국대회 진출'
+          : title.startsWith('U리그')
+            ? '레몬색 권역 1위 · 빨간색 왕중왕전 진출'
+            : title.startsWith('교내')
+              ? '레몬색 교내 리그 우승'
+              : '레몬색 우승 · 빨간색 대륙 대회 또는 승격 · 파란색 강등'}
       </p>
     </section>
   );
@@ -100,6 +107,10 @@ function OptionMark({
 }) {
   const o = option.offer;
   if (o) return <ClubBadge clubId={o.clubId} name={option.title} size={40} />;
+  if (option.school)
+    return <ClubBadge clubId={option.school} name={option.title} size={40} />;
+  if (option.kind === 'enroll')
+    return <ClubBadge clubId={career.circle} name={option.title} size={40} />;
   if (option.kind === 'tryout' || option.kind === 'scout')
     return <ClubBadge name="울산대학교" size={40} />;
   if (option.kind === 'sangmu')
@@ -264,7 +275,13 @@ export function SeasonTab({ career }: { career: CareerState }) {
                 key={o.id}
                 option={o}
                 career={career}
-                chance={o.kind === 'tryout' ? tryoutChance(career) : undefined}
+                chance={
+                  o.kind === 'tryout'
+                    ? tryoutChance(career)
+                    : o.test && o.school
+                      ? schoolTestChance(career, o.school)
+                      : undefined
+                }
                 onClick={() => setOption(o)}
               />
             ))}
@@ -328,6 +345,7 @@ export function SeasonTab({ career }: { career: CareerState }) {
             last.stage === 'club' ? career.circle : (last.clubId ?? 'uni-ulsan')
           }
           title={last.tableName}
+          youth={last.stage === 'middle' || last.stage === 'high'}
         />
       )}
 

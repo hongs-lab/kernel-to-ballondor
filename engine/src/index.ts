@@ -7,6 +7,7 @@ export {
   preseasonInfo,
   reduce,
   rosterProblem,
+  rosterStarter,
   trackPending,
   validateInput,
 } from './career.ts';
@@ -37,6 +38,27 @@ export {
   type CollegeDef,
   type TeamStyle,
 } from './data/circles.ts';
+export {
+  HIGH_SCHOOLS,
+  MIDDLE_SCHOOLS,
+  SCHOOLS,
+  SCHOOL_BY_ID,
+  SCHOOL_CARE,
+  SCHOOL_KIND_LABEL,
+  SCHOOL_OPPS,
+  circuitOf,
+  schoolOf,
+  type SchoolDef,
+  type SchoolKind,
+  type SchoolLevel,
+} from './data/schools.ts';
+export {
+  NORMAL_SCHOOL,
+  isYouth,
+  schoolStrength,
+  schoolTestChance,
+  youthRole,
+} from './school.ts';
 export { AMATEUR_KINDS, summarize } from './summary.ts';
 export { retireNews, type RetireNews } from './reactions.ts';
 export { leagueRecords, type RecordBreak } from './records.ts';
@@ -48,7 +70,9 @@ export {
   START_OVR,
   START_TOTAL,
   START_YEAR,
+  YOUTH_GAP,
   ovr,
+  roleFromGap,
   ovrOf,
   rollCandidates,
   rollStarter,
@@ -83,6 +107,7 @@ export {
   STAT_LABEL,
   STYLES,
   WEIGHTS,
+  focusCandidates,
   keysFor,
   styleOf,
 } from './data/positions.ts';
@@ -105,6 +130,7 @@ export {
   TRACKS,
   TRACK_BY_ID,
   bestTrack,
+  posTrain,
   trackTrain,
   type TrackDef,
 } from './data/tracks.ts';

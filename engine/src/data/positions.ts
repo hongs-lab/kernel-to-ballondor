@@ -157,6 +157,18 @@ export const WEIGHTS: Record<Position, Partial<Record<AttrKey, number>>> = {
   },
 };
 
+// 새 게임에서 고르는 집중 육성 후보(포지션 OVR 가중치 상위). 후보 수를 바꾸려면 slice 의 5 를 고친다.
+export function focusCandidates(position: Position): AttrKey[] {
+  const keys = keysFor(position);
+  const w = WEIGHTS[position];
+  return keys
+    .slice()
+    .sort(
+      (a, b) => (w[b] ?? 0) - (w[a] ?? 0) || keys.indexOf(a) - keys.indexOf(b),
+    )
+    .slice(0, 5);
+}
+
 export interface StyleDef {
   id: string;
   name: string;

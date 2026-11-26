@@ -73,6 +73,55 @@ export function circleAwards(
   return out;
 }
 
+export function youthAwards(
+  s: CareerState,
+  rng: Rng,
+  rec: SeasonRecord,
+): Award[] {
+  const out: Award[] = [];
+  const league = rec.comps.find((l) => l.kind === 'youth-league');
+  if (league && league.apps >= 6) {
+    if (league.goals >= Math.max(5, rivalGoals(rng, 12, -1))) {
+      out.push(
+        award(
+          s.year,
+          'youth-scorer',
+          `${league.name} 득점왕`,
+          `${league.goals}골`,
+        ),
+      );
+    }
+    if (league.assists >= Math.max(4, rivalAssists(rng, 12))) {
+      out.push(
+        award(
+          s.year,
+          'youth-assist',
+          `${league.name} 도움왕`,
+          `${league.assists}도움`,
+        ),
+      );
+    }
+  }
+  for (const line of rec.comps) {
+    if (
+      line.kind === 'youth-cup' &&
+      line.won &&
+      line.apps >= 3 &&
+      avg(line) >= 7.0 &&
+      rng.chance(0.6)
+    )
+      out.push(
+        award(
+          s.year,
+          `${line.id}-mvp`,
+          `${line.name} 최우수선수`,
+          line.final ?? '',
+        ),
+      );
+  }
+  return out;
+}
+
 export function uniAwards(
   s: CareerState,
   rng: Rng,
@@ -279,6 +328,8 @@ const BIG_TROPHY: Record<string, number> = {
   acle: 9,
   acl2: 4,
   ccc: 7,
+  lib: 10,
+  sud: 4,
   cwc: 8,
   olympics: 4,
   asiangames: 3,

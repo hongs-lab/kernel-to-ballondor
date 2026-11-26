@@ -1,0 +1,167 @@
+.wrap {
+  background: var(--raised);
+  border-radius: var(--r-row);
+  padding: 14px 14px 16px;
+  margin-bottom: 22px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.head b {
+  font-variant-numeric: tabular-nums;
+}
+
+.up {
+  color: var(--leaf);
+}
+
+.down {
+  color: var(--clay);
+}
+
+.radar {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 4px auto 6px;
+  overflow: visible;
+}
+
+.ring,
+.spoke {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.before {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.after {
+  fill: var(--leaf-soft);
+  stroke: var(--leaf);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.afterDown {
+  composes: after;
+  fill: var(--clay-soft);
+  stroke: var(--clay);
+}
+
+.label {
+  fill: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.labelUp {
+  composes: label;
+  fill: var(--leaf);
+}
+
+.labelDown {
+  composes: label;
+  fill: var(--clay);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.name {
+  font-weight: 650;
+}
+
+.track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+.base,
+.gain,
+.loss {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.base {
+  left: 0;
+  background: var(--faint);
+}
+
+.gain {
+  background: var(--leaf);
+  box-shadow: 0 0 8px var(--leaf);
+}
+
+.loss {
+  background: var(--clay);
+}
+
+.value {
+  min-width: 92px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.value b {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.value em {
+  font-style: normal;
+  font-weight: 700;
+}
+
+.valueUp {
+  composes: value;
+}
+
+.valueUp b,
+.valueUp em {
+  color: var(--leaf);
+}
+
+.valueDown {
+  composes: value;
+}
+
+.valueDown b,
+.valueDown em {
+  color: var(--clay);
+}

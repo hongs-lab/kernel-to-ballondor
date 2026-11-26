@@ -116,6 +116,15 @@ export function CareerCard({
             <dd>{formatMoney(summary.topFee)}</dd>
           </>
         )}
+        {summary.youthApps > 0 && (
+          <>
+            <dt>중·고 시절</dt>
+            <dd>
+              {summary.youthApps}경기 {summary.youthGoals}골
+              {summary.school ? ` · ${summary.school}` : ''}
+            </dd>
+          </>
+        )}
         {summary.circleApps > 0 && (
           <>
             <dt>동아리 시절</dt>

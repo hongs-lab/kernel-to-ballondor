@@ -7,7 +7,7 @@ import {
   ATTR_LABEL,
   POSITIONS,
   STYLES,
-  WEIGHTS,
+  focusCandidates,
   keysFor,
 } from './data/positions.ts';
 import {
@@ -21,8 +21,19 @@ import {
   type RosterPlayer,
   type Strength,
 } from './data/roster.ts';
+import {
+  SCHOOL_BY_ID,
+  SCHOOL_CARE,
+  circuitOf,
+  schoolOf,
+} from './data/schools.ts';
 import { AGING_CAP, SHOP, SHOP_BY_ID } from './data/shop.ts';
-import { TRACK_BY_ID, TRACK_MAJOR, trackTrain } from './data/tracks.ts';
+import {
+  TRACK_BY_ID,
+  TRACK_MAJOR,
+  posTrain,
+  trackTrain,
+} from './data/tracks.ts';
 import {
   GPA_MAX,
   GPA_SD,
@@ -39,6 +50,7 @@ import {
   proAwards,
   uniAwards,
   yearAwards,
+  youthAwards,
 } from './awards.ts';
 import {
   VARSITY_NAME,
@@ -77,8 +89,17 @@ import {
   rollHidden,
   rollStarter,
   roleFromGap,
+  youthAttrs,
 } from './player.ts';
 import { seasonReactions } from './reactions.ts';
+import {
+  enrollOption,
+  highSchoolOptions,
+  isYouth,
+  schoolStrength,
+  schoolTestChance,
+  youthRole,
+} from './school.ts';
 import { Rng, hashSeed } from './rng.ts';
 import {
   CIRCLE_LEAGUE_NAME,
@@ -91,12 +112,14 @@ import {
   story,
   uniRole,
   uniSeason,
+  youthSeason,
   type Ctx,
 } from './season.ts';
 import { AMATEUR_KINDS, summarize, careerTitle, legendsOf } from './summary.ts';
 import type {
   Action,
   AttrKey,
+  Candidate,
   CareerState,
   CreationInput,
   Decision,
@@ -107,7 +130,7 @@ import type {
   SeasonRecord,
   Trophy,
 } from './types.ts';
-import { EngineError, clamp, formatMoney, round2 } from './util.ts';
+import { EngineError, clamp, formatMoney, josa, round2 } from './util.ts';
 import {
   FLAT,
   clubName,
@@ -118,7 +141,7 @@ import {
 
 // 경기 결과가 달라지는 수정(규칙·명단·동아리·밸런스 숫자)을 하면 1 올린다.
 // 올리면 이전 버전으로 저장된 커리어는 이어 할 수 없다 (첫 화면에 안내가 뜬다).
-export const ENGINE_VERSION = 15;
+export const ENGINE_VERSION = 16;
 
 const NATIONALITY = 'KOR';
 
@@ -287,44 +310,69 @@ export function validateInput(input: CreationInput): void {
     !rosterPositions(p as RosterPlayer).includes(input.position)
   )
     fail('그 선수가 뛰지 않는 포지션이에요.');
+  const school =
+    typeof input.school === 'string' ? SCHOOL_BY_ID[input.school] : undefined;
+  if (!school || school.level !== 'middle') fail('중학교를 골라 주세요.');
+  if (input.focus !== undefined) {
+    const allowed = focusCandidates(
+      input.position ?? (p as RosterPlayer).position,
+    );
+    const f = input.focus;
+    if (
+      !Array.isArray(f) ||
+      f.length < 1 ||
+      f.length > 2 ||
+      new Set(f).size !== f.length ||
+      !f.every((k) => allowed.includes(k))
+    )
+      fail('집중 육성 능력치는 후보 가운데 1~2개예요.');
+  }
 }
 
 function defaultFocus(position: Position): AttrKey[] {
-  const keys = keysFor(position);
-  const w = WEIGHTS[position];
-  return keys
-    .slice()
-    .sort(
-      (a, b) => (w[b] ?? 0) - (w[a] ?? 0) || keys.indexOf(a) - keys.indexOf(b),
-    )
-    .slice(0, 2);
+  return focusCandidates(position).slice(0, 2);
 }
 
-export function createCareer(raw: CreationInput): CareerState {
-  validateInput(raw);
+export function rosterStarter(
+  raw: Pick<CreationInput, 'seed' | 'player' | 'position'>,
+): Candidate {
   const p = ROSTER_BY_ID[raw.player];
   const position = raw.position ?? p.position;
-  const input: CreationInput =
-    position === p.position
-      ? { seed: raw.seed, player: raw.player }
-      : { seed: raw.seed, player: raw.player, position };
   const role = rosterRole(p, position);
   const strong = [...new Set((role.strengths ?? []).map(strengthAttr))];
   const weak = [...new Set((p.weaknesses ?? []).map(strengthAttr))];
-  const cand = rollStarter(input.seed, position, {
+  return rollStarter(raw.seed, position, {
     style: role.style,
     strengths: strong,
     weaknesses: weak,
     ovr: p.ovr,
     range: p.range,
   });
-  const focus =
-    position === p.position && p.focus
+}
+
+export function createCareer(raw: CreationInput): CareerState {
+  validateInput(raw);
+  const p = ROSTER_BY_ID[raw.player];
+  const position = raw.position ?? p.position;
+  const base: CreationInput = {
+    seed: raw.seed,
+    player: raw.player,
+    school: raw.school,
+    ...(raw.focus ? { focus: raw.focus.slice() } : {}),
+  };
+  const input: CreationInput =
+    position === p.position ? base : { ...base, position };
+  const cand = rosterStarter(input);
+  const focus = raw.focus
+    ? raw.focus.slice()
+    : position === p.position && p.focus
       ? p.focus.slice()
       : defaultFocus(position);
   const rng = new Rng(hashSeed(`career:${input.seed}`));
   const hidden = rollHidden(rng);
   const nation = NATION_BY_ID[NATIONALITY] ?? NATIONS[0];
+  const attrs = youthAttrs(cand.attrs, position);
+  const school = schoolOf(input.school);
   const s: CareerState = {
     v: ENGINE_VERSION,
     seed: input.seed,
@@ -343,14 +391,14 @@ export function createCareer(raw: CreationInput): CareerState {
     circle: p.team,
     avatar: rosterAvatar(p),
     styleId: cand.styleId,
-    attrs: { ...cand.attrs },
+    attrs,
     focus,
     focusChanges: 0,
     hidden,
     year: START_YEAR,
     age: START_AGE,
     morale: 55,
-    reputation: 20,
+    reputation: 5,
     weakFoot: p.foot === 'both' ? rng.int(75, 90) : rng.int(15, 35),
     weakFootPlan: 0,
     injury: null,
@@ -363,8 +411,9 @@ export function createCareer(raw: CreationInput): CareerState {
     shopBought: false,
     mods: { growth: 0, injury: 0, wage: 0, aging: 0 },
     next: freshNext(),
-    stage: 'club',
+    stage: 'middle',
     uniYear: 1,
+    school: school.id,
     track: null,
     study: 'balance',
     graduated: false,
@@ -393,17 +442,20 @@ export function createCareer(raw: CreationInput): CareerState {
     },
     caps: 0,
     intlGoals: 0,
-    peak: cand.ovr,
+    peak: 0,
     clubs: [],
     loans: 0,
     lastDelta: 0,
     retired: null,
   };
   s.rng = rng.s;
+  s.peak = ovr(s);
   story(
     s,
     'start',
-    `울산대학교 ${majorOf(s.major).name}에 입학해 축구 동아리 ${circleOf(s.circle).name}에 가입했다.`,
+    school.club
+      ? `${school.name}에 입학해 ${clubName(school.club)} U-15 유니폼을 입었다.`
+      : `${school.name}에 입학해 축구부에 들어갔다.`,
   );
   return s;
 }
@@ -418,6 +470,8 @@ function seasonLabel(s: CareerState): string {
 }
 
 function stageLabel(s: CareerState): string {
+  if (s.stage === 'middle') return `중학교 ${UNI_YEAR_LABEL[s.uniYear] ?? ''}`;
+  if (s.stage === 'high') return `고등학교 ${UNI_YEAR_LABEL[s.uniYear] ?? ''}`;
   if (s.stage === 'club') return `동아리 ${UNI_YEAR_LABEL[s.uniYear] ?? ''}`;
   if (s.stage === 'uni') return `대학 ${UNI_YEAR_LABEL[s.uniYear] ?? ''}`;
   if (s.stage === 'military') return '현역 복무';
@@ -430,27 +484,35 @@ function stageLabel(s: CareerState): string {
 function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
   const attrsStart = { ...s.attrs };
   const ovrStart = ovr(s);
+  const youth = isYouth(s);
+  const school = schoolOf(s.school);
   const rec: SeasonRecord = {
     year: s.year,
     label: seasonLabel(s),
     age: s.age,
     stage: s.stage,
     stageLabel: stageLabel(s),
-    team:
-      s.stage === 'club'
+    team: youth
+      ? school.name
+      : s.stage === 'club'
         ? circleOf(s.circle).name
         : s.stage === 'uni'
           ? UOU_NAME
           : s.stage === 'military'
             ? '현역 복무'
             : clubName(s.contract?.clubId ?? ''),
-    clubId: s.stage === 'pro' ? (s.contract?.clubId ?? null) : null,
+    clubId: youth
+      ? school.id
+      : s.stage === 'pro'
+        ? (s.contract?.clubId ?? null)
+        : null,
     leagueId:
       s.stage === 'pro' && s.contract
         ? leagueOfClub(s.world, s.contract.clubId).id
         : null,
-    leagueName:
-      s.stage === 'pro' && s.contract
+    leagueName: youth
+      ? circuitOf(school).league
+      : s.stage === 'pro' && s.contract
         ? leagueOfClub(s.world, s.contract.clubId).name
         : s.stage === 'uni'
           ? 'U리그'
@@ -497,7 +559,10 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
   const major = majorOf(s.major);
   let strength = 50;
   let adapt = 0;
-  if (s.stage === 'club') {
+  if (youth) {
+    strength = schoolStrength(s);
+    rec.role = youthRole(s);
+  } else if (s.stage === 'club') {
     strength = circleStrength(s);
     rec.role = circleRole(s);
   } else if (s.stage === 'uni') {
@@ -521,14 +586,19 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
     rng,
     rec,
     team: rec.team,
-    teamId:
-      s.stage === 'club'
+    teamId: youth
+      ? school.id
+      : s.stage === 'club'
         ? s.circle
         : s.stage === 'uni'
           ? UOU_ID
           : (s.contract?.clubId ?? ''),
     strength,
-    tilt: s.stage === 'club' ? circleTilt(s.circle) : FLAT,
+    tilt: youth
+      ? { atk: school.style.atk, def: school.style.def }
+      : s.stage === 'club'
+        ? circleTilt(s.circle)
+        : FLAT,
     role: rec.role ?? 'backup',
     part: seasonPart(rec.role ?? 'backup'),
     adapt,
@@ -537,7 +607,8 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
     natMatches: 0,
   };
 
-  if (s.stage === 'club') circleSeason(ctx);
+  if (youth) youthSeason(ctx);
+  else if (s.stage === 'club') circleSeason(ctx);
   else if (s.stage === 'uni') uniSeason(ctx);
   else if (s.stage === 'pro' && s.contract) proSeason(ctx);
   else {
@@ -555,7 +626,7 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
       tone: 'info',
     });
   }
-  nationalYear(ctx);
+  if (!youth) nationalYear(ctx);
 
   let ratingSum = 0;
   for (const line of rec.comps) {
@@ -597,13 +668,15 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
   rec.trophies = trophies;
 
   const awards = [
-    ...(s.stage === 'club'
-      ? circleAwards(s, rng, rec)
-      : s.stage === 'uni'
-        ? uniAwards(s, rng, rec)
-        : s.stage === 'pro'
-          ? proAwards(s, rng, rec)
-          : []),
+    ...(youth
+      ? youthAwards(s, rng, rec)
+      : s.stage === 'club'
+        ? circleAwards(s, rng, rec)
+        : s.stage === 'uni'
+          ? uniAwards(s, rng, rec)
+          : s.stage === 'pro'
+            ? proAwards(s, rng, rec)
+            : []),
     ...nationalAwards(s, rng, rec),
   ];
   if (s.stage === 'pro') {
@@ -636,18 +709,33 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
   }
 
   const share = ctx.teamMatches > 0 ? rec.minutes / (ctx.teamMatches * 90) : 0;
-  develop(s, rng, {
-    share: s.stage === 'military' ? 0 : share,
-    avgRating: rec.apps > 0 ? rec.avgRating : 6.3,
-    teamStrength: strength,
-    ceiling: s.stage === 'club' ? 62 : s.stage === 'uni' ? 70 : 99,
-    adaptPenalty: s.stage === 'club' ? 0.5 : adapt > 0 ? 0.1 : 0,
-    boost: s.stage === 'uni' ? STUDY_PLANS[s.study].growth : 0,
-    train:
-      (s.stage === 'club' || s.stage === 'uni') && s.track
-        ? trackTrain(s.track, s.position)
-        : undefined,
-  });
+  develop(
+    s,
+    rng,
+    youth
+      ? {
+          share,
+          avgRating: rec.apps > 0 ? rec.avgRating : 6.3,
+          teamStrength: strength,
+          ceiling: 99,
+          adaptPenalty: 0,
+          boost: SCHOOL_CARE[school.kind],
+          train: posTrain(school.train, s.position),
+          youth: true,
+        }
+      : {
+          share: s.stage === 'military' ? 0 : share,
+          avgRating: rec.apps > 0 ? rec.avgRating : 6.3,
+          teamStrength: strength,
+          ceiling: s.stage === 'club' ? 62 : s.stage === 'uni' ? 70 : 99,
+          adaptPenalty: s.stage === 'club' ? 0.5 : adapt > 0 ? 0.1 : 0,
+          boost: s.stage === 'uni' ? STUDY_PLANS[s.study].growth : 0,
+          train:
+            (s.stage === 'club' || s.stage === 'uni') && s.track
+              ? trackTrain(s.track, s.position)
+              : undefined,
+        },
+  );
   if (s.stage === 'military') {
     for (const k of keysFor(s.position))
       s.attrs[k] = Math.max(20, s.attrs[k] - rng.float(0.3, 1.2));
@@ -666,8 +754,8 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
   const trophyCount = trophies.length;
   let moraleDelta =
     (rec.apps > 0 ? (rec.avgRating - 6.7) * 12 : -2) + trophyCount * 3;
-  if (rec.role === 'backup') moraleDelta -= 4;
-  if (share < 0.3 && s.stage !== 'military') moraleDelta -= 5;
+  if (rec.role === 'backup' && !youth) moraleDelta -= 4;
+  if (share < 0.3 && s.stage !== 'military' && !youth) moraleDelta -= 5;
   s.morale = clamp(s.morale * 0.7 + 50 * 0.3, 5, 99);
   addMorale(s, moraleDelta);
   const prestige = rec.leagueId
@@ -696,7 +784,7 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
     s.stage === 'uni' || s.stage === 'club'
       ? wage
       : Math.round((wage * 0.55) / 1e4) * 1e4;
-  rec.value = valueOf(s);
+  rec.value = youth ? 0 : valueOf(s);
 
   if (s.contract) {
     s.contract.years -= 1;
@@ -720,7 +808,9 @@ function simulateSeason(s: CareerState, rng: Rng): SeasonRecord {
   }
   for (const t of trophies) {
     if (
-      ['wc', 'ucl', 'euro', 'copa', 'asiancup', 'cwc', 'acle'].includes(t.id)
+      ['wc', 'ucl', 'euro', 'copa', 'asiancup', 'cwc', 'acle', 'lib'].includes(
+        t.id,
+      )
     ) {
       story(s, 'big-title', `${t.name} 정상에 올랐다.`);
     }
@@ -841,6 +931,33 @@ function buildDecision(s: CareerState, rng: Rng, last: SeasonRecord): Decision {
     d.body = '마흔. 이제는 작별할 시간이에요.';
     d.notice = '나이 제한으로 은퇴만 고를 수 있어요.';
     d.options.push(retireOption(s));
+    return d;
+  }
+
+  if (isYouth(s)) {
+    const x = schoolOf(s.school);
+    if (s.uniYear < 3) {
+      d.title = '다음 학년';
+      d.body = `${x.name}에서 ${UNI_YEAR_LABEL[s.uniYear]}을 마쳤어요.`;
+      d.options.push({
+        id: 'stay',
+        kind: 'stay',
+        title: `${s.uniYear + 1}학년 진급`,
+        subtitle: `${x.name}에서 한 시즌 더`,
+      });
+    } else if (s.stage === 'middle') {
+      d.title = '고등학교 진학';
+      d.body = `${x.name}에서 3년을 마쳤어요. 중학교 활약을 지켜본 고등학교들이 연락해 왔어요.`;
+      d.options.push(...highSchoolOptions(s, rng));
+    } else {
+      const circle = circleOf(s.circle).name;
+      d.title = `졸업 그리고 ${circle}`;
+      d.body = `${x.name}에서 3년을 마쳤어요. 울산대학교에 입학해 축구 동아리 ${circle}에서 새 출발을 해요.`;
+      d.options.push(enrollOption(s));
+    }
+    d.options.push(retireOption(s));
+    s.next.offers = 0;
+    s.next.rival = false;
     return d;
   }
 
@@ -1108,7 +1225,7 @@ function enterOffseason(s: CareerState, rng: Rng): void {
   s.phase = 'offseason';
   s.tpResult = null;
   s.tp = rollTurningPoint(s, rng, last);
-  s.shop = rollShop(s, rng);
+  s.shop = isYouth(s) ? [] : rollShop(s, rng);
   s.shopBought = false;
   s.decision = buildDecision(s, rng, last);
 }
@@ -1203,6 +1320,11 @@ function finishOffseason(s: CareerState): void {
   s.shop = [];
 }
 
+// 커널 입학 때 명성 = 15 + 고교 명성 (15~35). 예전 시작 명성은 20 이었다.
+function enrollRep(rep: number): number {
+  return clamp(15 + rep, 15, 35);
+}
+
 function retire(s: CareerState, reason: string): void {
   s.phase = 'retired';
   s.decision = null;
@@ -1265,7 +1387,38 @@ export function applyAction(s: CareerState, action: Action): void {
       }
       need(!trackPending(s), '먼저 2학년 트랙을 골라 주세요.');
       if (opt.kind === 'stay') {
-        if (s.stage === 'uni' || s.stage === 'club') s.uniYear += 1;
+        if (s.stage !== 'pro') s.uniYear += 1;
+      } else if (opt.kind === 'school' && opt.school) {
+        const x = schoolOf(opt.school);
+        if (opt.test && !rng.chance(schoolTestChance(s, x.id))) {
+          s.decision.options = s.decision.options.filter(
+            (o) => o.id !== opt.id,
+          );
+          s.decision.messages.push(
+            `${x.name} 입단 테스트에서 떨어졌어요. 다른 학교를 골라 주세요.`,
+          );
+          addMorale(s, -3);
+          story(s, 'school-test-fail', `${x.name} 입단 테스트에서 떨어졌다.`);
+          break;
+        }
+        story(
+          s,
+          'high-school',
+          `${josa(schoolOf(s.school).name, '을를')} 졸업하고 ${x.name}에 진학했다.`,
+        );
+        s.school = x.id;
+        s.stage = 'high';
+        s.uniYear = 1;
+      } else if (opt.kind === 'enroll') {
+        story(
+          s,
+          'kernel',
+          `${josa(schoolOf(s.school).name, '을를')} 졸업하고 울산대학교 ${majorOf(s.major).name}에 입학해 축구 동아리 ${circleOf(s.circle).name}에 가입했다.`,
+        );
+        s.stage = 'club';
+        s.uniYear = 1;
+        s.morale = 55;
+        s.reputation = enrollRep(s.reputation);
       } else if (opt.kind === 'tryout' || opt.kind === 'scout') {
         if (opt.kind === 'tryout' && !rng.chance(tryoutChance(s))) {
           s.decision.options = s.decision.options.filter(
@@ -1572,14 +1725,27 @@ export function preseasonInfo(s: CareerState): {
   wage: number;
   years: number;
 } {
-  const label =
-    s.stage === 'club'
+  const label = isYouth(s)
+    ? `${stageLabel(s)} 시즌`
+    : s.stage === 'club'
       ? `동아리 ${UNI_YEAR_LABEL[s.uniYear] ?? ''} 시즌`
       : s.stage === 'uni'
         ? `대학 ${UNI_YEAR_LABEL[s.uniYear] ?? ''} 시즌`
         : s.stage === 'military'
           ? `${s.year} 군 복무`
           : seasonLabel(s);
+  if (isYouth(s)) {
+    const x = schoolOf(s.school);
+    const c = circuitOf(x);
+    return {
+      label,
+      team: x.name,
+      league: [c.spring, c.league].filter(Boolean).join(' · '),
+      role: UNI_ROLE_LABEL[youthRole(s)],
+      wage: 0,
+      years: 0,
+    };
+  }
   if (s.stage === 'club') {
     return {
       label,

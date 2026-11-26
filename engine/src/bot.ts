@@ -1,6 +1,7 @@
 import { trackPending } from './career.ts';
 import { SHOP_BY_ID } from './data/shop.ts';
 import { majorOf } from './data/majors.ts';
+import { SCHOOL_BY_ID } from './data/schools.ts';
 import { bestTrack } from './data/tracks.ts';
 import { ovr, roleRank } from './player.ts';
 import type { Action, CareerState, PathOption } from './types.ts';
@@ -12,8 +13,12 @@ function score(s: CareerState, opt: PathOption): number {
   if (opt.kind === 'active') return s.age >= 28 ? 400 : -500;
   if (opt.kind === 'scout') return 58;
   if (opt.kind === 'tryout') return 57;
+  if (opt.kind === 'enroll') return 50;
+  if (opt.kind === 'school')
+    return (SCHOOL_BY_ID[opt.school ?? '']?.s ?? 0) - (opt.test ? 2 : 0);
   if (opt.kind === 'stay') {
-    if (s.stage === 'club') return 50;
+    if (s.stage === 'club' || s.stage === 'middle' || s.stage === 'high')
+      return 50;
     if (s.stage === 'uni') return 60 + (s.uniYear >= 3 ? -2 : 0);
     if (!s.contract) return -100;
     return (

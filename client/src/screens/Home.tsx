@@ -6,9 +6,11 @@ import {
   STAT_LABEL,
   STUDY_PLANS,
   TRACK_BY_ID,
+  SCHOOL_BY_ID,
   VARSITY_NAME,
   c0Banned,
   circleOf,
+  isYouth,
   formatMoney,
   ovr,
   preseasonInfo,
@@ -39,8 +41,9 @@ import g from './game.module.css';
 
 export function ProfileCard({ career }: { career: CareerState }) {
   const totals = proTotals(career);
-  const team =
-    career.stage === 'club'
+  const team = isYouth(career)
+    ? (SCHOOL_BY_ID[career.school]?.name ?? '')
+    : career.stage === 'club'
       ? circleOf(career.circle).name
       : career.stage === 'uni'
         ? VARSITY_NAME
@@ -71,7 +74,9 @@ export function ProfileCard({ career }: { career: CareerState }) {
                   ? career.contract?.clubId
                   : career.stage === 'club'
                     ? career.circle
-                    : null
+                    : isYouth(career)
+                      ? career.school
+                      : null
               }
               name={career.stage === 'uni' ? '울산대학교' : team}
               size={18}

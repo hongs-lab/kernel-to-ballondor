@@ -7,10 +7,12 @@ import {
   circleOf,
   NATION_BY_ID,
   POSITION_BY_ID,
+  SCHOOL_BY_ID,
   TRACK_BY_ID,
   UNI_YEAR_LABEL,
   formatMoney,
   gradeLetter,
+  isYouth,
   keysFor,
   ovr,
   preseasonInfo,
@@ -37,6 +39,8 @@ const MILITARY: Record<CareerState['military'], string> = {
 
 function stageText(s: CareerState): string {
   if (s.phase === 'retired') return '은퇴';
+  if (isYouth(s))
+    return `${SCHOOL_BY_ID[s.school]?.name ?? ''} ${UNI_YEAR_LABEL[s.uniYear] ?? ''}`;
   if (s.stage === 'club')
     return `${circleOf(s.circle).name} ${UNI_YEAR_LABEL[s.uniYear] ?? ''}`;
   if (s.stage === 'uni')
@@ -55,7 +59,9 @@ export function PlayerTab({ career }: { career: CareerState }) {
       ? (career.contract?.clubId ?? null)
       : career.stage === 'club'
         ? career.circle
-        : null;
+        : isYouth(career)
+          ? career.school
+          : null;
   const teamName =
     career.phase === 'retired'
       ? (last?.team ?? '은퇴')
@@ -196,7 +202,7 @@ export function PlayerTab({ career }: { career: CareerState }) {
             />{' '}
             {NATION_BY_ID[career.nationality]?.name}
           </dd>
-          <dt>전공</dt>
+          <dt>{isYouth(career) ? '진학할 전공' : '전공'}</dt>
           <dd>
             {major?.name}
             {major?.college && COLLEGE_BY_ID[major.college]
@@ -222,7 +228,7 @@ export function PlayerTab({ career }: { career: CareerState }) {
           )}
           {career.circle && (
             <>
-              <dt>소속 동아리</dt>
+              <dt>{isYouth(career) ? '들어갈 동아리' : '소속 동아리'}</dt>
               <dd>{circleOf(career.circle).name}</dd>
             </>
           )}
@@ -240,8 +246,12 @@ export function PlayerTab({ career }: { career: CareerState }) {
               </dd>
             </>
           )}
-          <dt>추정 가치</dt>
-          <dd>{formatMoney(valueOf(career))}</dd>
+          {!isYouth(career) && (
+            <>
+              <dt>추정 가치</dt>
+              <dd>{formatMoney(valueOf(career))}</dd>
+            </>
+          )}
           <dt>보유 자금</dt>
           <dd>{formatMoney(career.cash)}</dd>
           <dt>통산 수입</dt>

@@ -2,6 +2,8 @@ import {
   CIRCLE_BY_ID,
   CLUB_BY_ID,
   KEY_STATS,
+  SCHOOL_BY_ID,
+  isYouth,
   NATION_BY_ID,
   STAT_LABEL,
   TOURNAMENTS,
@@ -16,6 +18,7 @@ import {
 } from '@uou-ballon/engine';
 
 export function kitColor(s: CareerState): string {
+  if (isYouth(s)) return SCHOOL_BY_ID[s.school]?.c ?? UOU_COLOR;
   if (s.stage === 'military') return '#5B6B3A';
   if (s.stage === 'pro' && s.contract)
     return CLUB_BY_ID[s.contract.clubId]?.c ?? UOU_COLOR;
@@ -30,6 +33,8 @@ export function kitColor(s: CareerState): string {
 export function teamBadge(
   s: CareerState,
 ): { clubId: string | null; name: string } | null {
+  if (isYouth(s))
+    return { clubId: s.school, name: SCHOOL_BY_ID[s.school]?.name ?? '' };
   if (s.stage === 'club')
     return { clubId: s.circle, name: CIRCLE_BY_ID[s.circle]?.name ?? '' };
   if (s.stage === 'uni') return { clubId: null, name: '울산대학교' };
@@ -86,7 +91,8 @@ export function avg(line: CompLine): string {
 }
 
 export function seasonEndTitle(rec: SeasonRecord): string {
-  if (rec.stage === 'club') return `${rec.stageLabel} 시즌이 끝났어요`;
+  if (rec.stage === 'club' || rec.stage === 'middle' || rec.stage === 'high')
+    return `${rec.stageLabel} 시즌이 끝났어요`;
   if (rec.stage === 'uni')
     return `대학 ${rec.stageLabel.replace('대학 ', '')} 시즌이 끝났어요`;
   if (rec.stage === 'military') return '군 복무 한 해가 지났어요';
@@ -179,8 +185,23 @@ export const MONTH_STATUS_UNI = [
   '대표팀 일정을 소화하고 있어요',
 ];
 
+const MONTH_STATUS_YOUTH = [
+  '동계 훈련을 마치고 춘계연맹전에 나섰어요',
+  '주말리그가 개막했어요',
+  '평일엔 수업, 주말엔 리그 경기를 뛰어요',
+  '중간고사와 주말리그를 병행하고 있어요',
+  '주말리그 전반기 막바지예요',
+  '여름 방학, 하루 두 번 훈련해요',
+  '여름 전국대회가 한창이에요',
+  '주말리그 후반기가 시작됐어요',
+  '리그 막바지, 순위 싸움이 치열해요',
+  '왕중왕전 시즌이에요',
+];
+
 export function monthStatus(rec: SeasonRecord, step: number): string {
   if (rec.months[step] === '여름') return '대표팀 일정을 소화하고 있어요';
+  if (rec.stage === 'middle' || rec.stage === 'high')
+    return MONTH_STATUS_YOUTH[Math.min(step, MONTH_STATUS_YOUTH.length - 1)];
   if (rec.stage === 'club')
     return MONTH_STATUS_CLUB[Math.min(step, MONTH_STATUS_CLUB.length - 1)];
   if (rec.stage === 'uni')

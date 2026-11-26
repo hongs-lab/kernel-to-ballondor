@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import {
-  ATTR_LABEL,
   C0,
   DERBY_NAME,
   POSITION_BY_ID,
   ROLE_LABEL,
   UNI_ROLE_LABEL,
   gradeLetter,
-  keysFor,
   leagueRecords,
   type CareerState,
   type CompLine,
@@ -16,6 +14,7 @@ import {
   type SeasonRecord,
 } from '@uou-ballon/engine';
 import { ClubBadge } from '../components/ClubBadge';
+import { StatSummary } from '../components/StatSummary';
 import { InlineIcon, PixelIcon } from '../components/PixelIcon';
 import { Sheet } from '../components/Sheet';
 import { IconChevron } from '../components/Icons';
@@ -194,16 +193,6 @@ export function SeasonResult({
     (h) => h === rec || (h.year === rec.year && h.label === rec.label),
   );
   const records = at >= 0 ? (leagueRecords(career.history)[at] ?? []) : [];
-  const keys = keysFor(career.position);
-  const changes = keys
-    .map((k) => ({
-      k,
-      from: Math.round(rec.attrsStart[k]),
-      to: Math.round(rec.attrsEnd[k]),
-    }))
-    .filter((x) => x.to !== x.from)
-    .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))
-    .slice(0, 3);
 
   return (
     <Sheet full onClose={readOnly ? onConfirm : undefined}>
@@ -222,12 +211,18 @@ export function SeasonResult({
         </h2>
       </div>
 
+      <StatSummary
+        position={career.position}
+        from={rec.attrsStart}
+        to={rec.attrsEnd}
+      />
+
       <dl className={ui.kv}>
         <dt>소속</dt>
         <dd>
           {rec.team}
           {rec.role
-            ? ` · ${(rec.stage === 'uni' || rec.stage === 'club' ? UNI_ROLE_LABEL : ROLE_LABEL)[rec.role]}`
+            ? ` · ${(rec.stage === 'pro' ? ROLE_LABEL : UNI_ROLE_LABEL)[rec.role]}`
             : ''}
         </dd>
         <dt>출전</dt>
@@ -246,9 +241,6 @@ export function SeasonResult({
             {delta}
           </span>
         </dd>
-        {changes.map((x) => (
-          <Frag key={x.k} label={ATTR_LABEL[x.k]} from={x.from} to={x.to} />
-        ))}
         {rec.caps > 0 && (
           <>
             <dt>A매치</dt>
@@ -385,29 +377,5 @@ export function SeasonResult({
         />
       )}
     </Sheet>
-  );
-}
-
-function Frag({
-  label,
-  from,
-  to,
-}: {
-  label: string;
-  from: number;
-  to: number;
-}) {
-  const d = to - from;
-  return (
-    <>
-      <dt>{label}</dt>
-      <dd>
-        {to}{' '}
-        <span className={d >= 0 ? ui.up : ui.down}>
-          {d >= 0 ? '+' : ''}
-          {d}
-        </span>
-      </dd>
-    </>
   );
 }
